@@ -1,0 +1,14 @@
+__pycache__/
+*.pyc
+.venv/
+.env
+.env.*
+*.sqlite3
+*.db
+*.log
+*.key
+*.pem
+*.bak
+*.p12
+cookies.sqlite
+profiles/

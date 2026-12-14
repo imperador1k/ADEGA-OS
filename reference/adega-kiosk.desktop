@@ -1,0 +1,7 @@
+[Desktop Entry]
+Name=ADEGA (Kiosk Pilot)
+Comment=Dedicated entertainment session
+Exec=/opt/adega-kiosk-pilot/session.py
+TryExec=/opt/adega-kiosk-pilot/session.py
+Type=Application
+DesktopNames=ADEGA

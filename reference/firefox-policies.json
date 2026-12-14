@@ -1,0 +1,36 @@
+{
+  "policies": {
+    "WebsiteFilter": {
+      "Block": [
+        "<all_urls>"
+      ],
+      "Exceptions": [
+        "https://*.youtube.com/*",
+        "https://*.rtp.pt/*",
+        "https://www.radio-browser.info/*",
+        "https://opto.sic.pt/*",
+        "https://tviplayer.iol.pt/*"
+      ]
+    },
+    "DisableDeveloperTools": true,
+    "BlockAboutConfig": true,
+    "BlockAboutProfiles": true,
+    "BlockAboutSupport": true,
+    "BlockAboutAddons": true,
+    "DisableFirefoxAccounts": true,
+    "DisableProfileImport": true,
+    "DisableProfileRefresh": true,
+    "DisablePrivateBrowsing": true,
+    "ExtensionSettings": {
+      "*": {
+        "installation_mode": "blocked"
+      }
+    },
+    "PasswordManagerEnabled": false,
+    "OfferToSaveLogins": false,
+    "EncryptedMediaExtensions": {
+      "Enabled": true,
+      "Locked": true
+    }
+  }
+}
