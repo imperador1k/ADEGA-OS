@@ -1,0 +1,63 @@
+/* GTK 3.24. One u is one logical pixel at 1366 × 768. */
+@define-color deep #140e0b;
+@define-color espresso #1c1410;
+@define-color walnut #302119;
+@define-color brass #c9a66b;
+@define-color gold #e8c88c;
+@define-color paper #f3e9d7;
+@define-color sand #cdbba4;
+window { background-color: @deep; color: @paper; font-family: "Adega Sans", Sans; font-size: 17u; }
+label { color: inherit; }
+.scene { background-color: @deep; background-size: cover; background-position: center 39%; background-repeat:no-repeat; }
+button {
+  background-image: none; background-color: transparent; color: @sand;
+  box-shadow: none; text-shadow: none; outline-style: none;
+  border: 2u solid transparent; border-radius: 12u; padding: 6u 13u;
+  font-family: "Adega Sans", Sans; font-weight: bold; font-size: 17u;
+  transition: background-color 140ms ease-out, border-color 140ms ease-out, box-shadow 125ms ease-out;
+}
+button:hover { color: @paper; background-color: alpha(@gold,.1); }
+button.focused, button:focus, button:active { color: @paper; border-color: @gold; }
+button.nav { font-size: 19u; padding: 7u 16u; color: #e3d7c6; }
+button.nav.active { color: @gold; }
+.nav .bar { background-color: transparent; border-radius: 2u; }
+.nav.active .bar { background-color: @gold; }
+.brand { font-family: "Adega Serif", Serif; font-size: 34u; letter-spacing: 4u; }
+.time { font-size: 25u; font-weight: bold; }
+.date { font-size: 16u; color: @paper; text-shadow: 0 1px 3px #140e0b; }
+.eyebrow { font-size: 15u; font-weight: bold; letter-spacing: 3u; color: @gold; }
+.rule { background-color: @brass; }
+.headline { font-family: "Adega Serif", Serif; font-size: 89u; }
+.deck { color: #eadcc9; font-size: 20u; }
+.shelf { font-size: 23u; font-weight: bold; }
+.hint { color: @sand; font-size: 16u; }
+#status { color: @gold; font-size: 17u; }
+button.tile {
+  padding: 0 8u 0 19u; border-radius: 16u; border: 3u solid transparent;
+  background-color: @walnut; color: @paper;
+  box-shadow: inset 0 0 0 1px alpha(@paper,.13);
+}
+button.tile.poster { padding: 0 12u; }
+.poster image { margin-bottom: 12u; }
+.tile image { opacity: .8; }
+.tile .name { font-weight: bold; font-size: 24u; }
+.tile .desc { font-weight: normal; font-size: 15u; color: #e5dacf; }
+.tile .missing { color: #ffd3b8; }
+button.tile:hover { box-shadow: inset 0 0 0 2u alpha(@gold,.58); }
+button.tile.focused, button.tile:focus {
+  border-color: @gold;
+  box-shadow: 0 0 0 3u @deep, 0 0 0 4u alpha(@gold,.48), inset 0 0 24u alpha(@gold,.13);
+}
+.tile.focused image { opacity: 1; }
+button.tile:active { border-color: white; box-shadow: inset 0 0 65u alpha(@gold,.4); }
+button.utility { font-size: 15u; font-weight: normal; }
+.key { font-size: 15u; color: @paper; border: 1px solid alpha(@sand,.42); border-radius: 6u; padding: 2u 7u; }
+.notice { background-color: @espresso; border: 1px solid @brass; padding: 16u 27u; border-radius: 14u; color: @paper; font-size: 21u; }
+window.adega-dialog { background-color: @espresso; border: 1px solid @brass; }
+.adega-dialog .heading { font-family: "Adega Serif", Serif; font-size: 39u; }
+.adega-dialog .body { color: @sand; font-size: 18u; }
+.adega-dialog button { background-color: @walnut; padding: 10u 20u; }
+.adega-dialog button:focus, .adega-dialog button:hover { color: @deep; background-color: @gold; }
+window#adega-return { background-color: @espresso; }
+#adega-return button { border: 1px solid @brass; border-radius: 0; color: @paper; padding: 5u 12u; font-size: 14u; }
+#adega-return button:hover { background-color: @gold; color: @deep; }

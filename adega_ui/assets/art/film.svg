@@ -1,0 +1,11 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" color="#ffffff">
+<defs><linearGradient id="metal" x1="0" y1="0" x2="95%" y2="70%">
+<stop stop-color="currentColor" stop-opacity=".04"/><stop offset=".38" stop-color="currentColor" stop-opacity=".25"/><stop offset=".55" stop-color="currentColor" stop-opacity=".06"/><stop offset=".8" stop-color="currentColor" stop-opacity=".04"/><stop offset="1" stop-color="currentColor" stop-opacity=".23"/>
+</linearGradient></defs>
+<g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<g transform="rotate(-16 90 85)">
+<path d="M37 78v59q0 8 9 8h90q9 0 9-9V78Z" fill="url(#metal)"/>
+<path d="M37 78h108V57H37ZM38 57l-4-21 103-21 4 20Z" fill="url(#metal)"/>
+<path d="M49 58l15 19m14-19 15 19m14-19 15 19M60 31 50 54m39-29L78 48m39-29-10 23" stroke-width="8"/>
+<path d="M48 124h83M48 134h83M86 89v24l20-12Z" fill="currentColor"/></g>
+</g></svg>

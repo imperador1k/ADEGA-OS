@@ -1,0 +1,8 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180" viewBox="0 0 180 180" color="#ffffff">
+<defs><linearGradient id="metal" x1="0" y1="0" x2="95%" y2="70%">
+<stop stop-color="currentColor" stop-opacity=".04"/><stop offset=".38" stop-color="currentColor" stop-opacity=".25"/><stop offset=".55" stop-color="currentColor" stop-opacity=".06"/><stop offset=".8" stop-color="currentColor" stop-opacity=".04"/><stop offset="1" stop-color="currentColor" stop-opacity=".23"/>
+</linearGradient></defs>
+<g stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" fill="none">
+<circle cx="92" cy="90" r="79" fill="url(#metal)"/><circle cx="92" cy="90" r="34" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="38" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="42" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="46" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="50" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="54" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="58" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="62" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="66" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="70" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="74" opacity=".57" stroke-width="1"/><circle cx="92" cy="90" r="29" fill="currentColor" fill-opacity=".72"/>
+<circle cx="92" cy="90" r="5" fill="#121810"/><path d="M88 15A75 75 0 0 1 152 45M93 164A74 74 0 0 1 33 136" stroke-width="4"/>
+</g></svg>

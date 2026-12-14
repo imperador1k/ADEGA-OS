@@ -1,0 +1,249 @@
+"""One focus chain over a persistent menu and cached page widgets."""
+from datetime import datetime
+
+from gi.repository import Gdk, GLib, Gtk
+
+from .catalog import APPS, PAGES, clock_text
+from .navigation import neighbour
+from .theme import GOLD, MOTION, set_image, stylesheet, load_fonts
+from .widgets import column, label, style, tile
+
+
+class Screen:
+    def px(self, n):
+        return max(1, round(n * self.scale))
+
+    def build(self):
+        load_fonts()
+        self.provider = Gtk.CssProvider()
+        Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.provider,
+                                                 Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
+        self.scale = 1
+        self.dimensions = None
+        self.remembered = dict.fromkeys(PAGES, 0)
+        self.tabs, self.shelves, self.cards, self.scenes = {}, {}, {}, {}
+        self.page = 'Home'
+        self.tiles = []
+        self.root = Gtk.Overlay()
+        self.add(self.root)
+        self.background = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE,
+                                    transition_duration=MOTION)
+        self.background.set_valign(Gtk.Align.START)
+        self.root.add(self.background)
+        for page in PAGES:
+            scene = style(style(Gtk.Box(), 'scene'), page)
+            self.background.add_named(scene, page)
+            self.scenes[page] = scene
+        self.layout = column()
+        self.root.add_overlay(self.layout)
+        self.header = Gtk.Box()
+        self.layout.add(self.header)
+        self.brand = Gtk.Box(valign=Gtk.Align.CENTER)
+        self.mark = Gtk.Image()
+        self.brand.add(self.mark)
+        self.brand.add(label('ADEGA', 'brand'))
+        self.header.pack_start(self.brand, False, False, 0)
+        self.nav = Gtk.Box(valign=Gtk.Align.CENTER)
+        self.header.set_center_widget(self.nav)
+        for key, page in PAGES.items():
+            button = style(Gtk.Button(), 'nav')
+            items = column()
+            items.add(label(page[0], 'navtext'))
+            bar = style(Gtk.Box(halign=Gtk.Align.CENTER), 'bar')
+            bar.set_size_request(24, 3)
+            items.add(bar)
+            button.add(items)
+            button.get_accessible().set_name(page[0])
+            button.connect('clicked', lambda _, k=key: self.show_page(k))
+            self.nav.add(button)
+            self.tabs[key] = button
+        self.clockbox = Gtk.Box(valign=Gtk.Align.CENTER)
+        self.date = label('', 'date')
+        self.clock = label('', 'time')
+        self.clockbox.add(self.date)
+        self.clockbox.add(self.clock)
+        self.header.pack_end(self.clockbox, False, False, 0)
+
+        self.hero = column()
+        self.hero.set_valign(Gtk.Align.CENTER)
+        eyebrow = Gtk.Box()
+        self.rule = style(Gtk.Box(valign=Gtk.Align.CENTER), 'rule')
+        eyebrow.add(self.rule)
+        self.eyebrow = label('', 'eyebrow')
+        eyebrow.add(self.eyebrow)
+        self.hero.add(eyebrow)
+        self.title = label('', 'headline')
+        self.hero.add(self.title)
+        self.subtitle = label('', 'deck')
+        self.hero.add(self.subtitle)
+        self.layout.pack_start(self.hero, True, True, 0)
+        self.section = label('', 'shelf')
+        self.layout.add(self.section)
+        self.grid = Gtk.Stack()
+        self.layout.add(self.grid)
+        for page, data in PAGES.items():
+            shelf = Gtk.Grid(column_homogeneous=True, row_homogeneous=True)
+            keys = data[-1]
+            cols = 4 if len(keys) == 8 else 3 if len(keys) in (3, 6) else 4
+            self.shelves[page] = shelf
+            self.cards[page] = []
+            for index, key in enumerate(keys):
+                app = APPS[key]
+                button = tile(key, app, len(keys) <= 4)
+                button.app_key = key
+                button.connect('clicked', self.launch, app[0], app[-1])
+                button.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
+                button.connect('motion-notify-event', self.hover_card)
+                shelf.attach(button, index % cols, index // cols, 1, 1)
+                self.cards[page].append(button)
+            self.grid.add_named(shelf, page)
+        self.footer = Gtk.Box()
+        for key, desc in (('← ↑ ↓ →', 'Navegar'), ('Enter', 'Abrir')):
+            self.footer.add(style(Gtk.Label(label=key, valign=Gtk.Align.CENTER), 'key'))
+            self.footer.add(label(desc, 'hint'))
+        self.status = label('', 'hint')
+        self.status.set_name('status')
+        self.status.set_halign(Gtk.Align.CENTER)
+        self.footer.pack_start(self.status, True, True, 0)
+        self.desktop = style(Gtk.Button(label='Manutenção'), 'utility')
+        self.desktop.connect('clicked', self.request_maintenance)
+        self.footer.pack_end(self.desktop, False, False, 0)
+        self.layout.add(self.footer)
+        self.busy = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.CROSSFADE,
+                                 transition_duration=130, halign=Gtk.Align.CENTER,
+                                 valign=Gtk.Align.CENTER)
+        self.busy_label = label('', 'notice')
+        self.busy.add(self.busy_label)
+        self.root.add_overlay(self.busy)
+        self.root.set_overlay_pass_through(self.busy, True)
+        self.focused = None
+        self.connect('set-focus', self.focus_changed)
+        self.connect('key-press-event', self.on_key)
+        self.connect('size-allocate', self.on_size)
+        self.show_page('Home', focus=False)
+        monitor = self.get_display().get_primary_monitor() or self.get_display().get_monitor(0)
+        self.on_size(self, monitor.get_geometry())
+
+    def on_size(self, widget, allocation):
+        size = allocation.width, allocation.height
+        if self.dimensions == size or min(size) < 200:
+            return
+        self.dimensions = size
+        self.scale = min(size[0] / 1366, size[1] / 768)
+        px = self.px
+        self.provider.load_from_data(stylesheet(self.scale))
+        self.background.set_size_request(-1, int(size[1] * .64))
+        self.layout.set_margin_start(int(size[0] * .052))
+        self.layout.set_margin_end(int(size[0] * .052))
+        self.layout.set_margin_top(px(29))
+        self.layout.set_margin_bottom(px(26))
+        self.clockbox.set_spacing(px(18))
+        self.brand.set_spacing(px(11))
+        self.nav.set_spacing(px(8))
+        self.rule.set_size_request(px(42), px(2))
+        self.eyebrow.set_margin_start(px(14))
+        self.section.set_margin_bottom(px(16))
+        self.footer.set_spacing(px(12))
+        self.footer.set_margin_top(px(19))
+        self.grid.set_size_request(-1, px(252))
+        set_image(self.mark, 'arch', px(42), GOLD)
+        for page, shelf in self.shelves.items():
+            shelf.set_column_spacing(px(18))
+            shelf.set_row_spacing(px(18))
+            for card in self.cards[page]:
+                art, _, _, colour = APPS[card.app_key][2:-1]
+                width = 94 if len(self.cards[page]) > 4 else 135
+                set_image(card.picture, art, px(width), colour)
+
+    def tick(self):
+        greeting, time, date = clock_text(datetime.now())
+        self.eyebrow.set_text(PAGES[self.page][2] or greeting)
+        self.clock.set_text(time)
+        self.date.set_text(date)
+        return True
+
+    def show_page(self, page, focus=True):
+        if self.active_app is not None or self.opening or self.modal:
+            return
+        self.page = page
+        self.tiles = self.cards[page]
+        self.columns = 3 if len(self.tiles) in (3, 6) else 4
+        for key, button in self.tabs.items():
+            style(button, 'active', key == page)
+        _, _, _, lead, tail, subtitle, section, _ = PAGES[page]
+        self.tick()
+        self.title.set_markup(f'{lead}<i><span foreground="{GOLD}">{tail}</span></i>')
+        self.subtitle.set_text(subtitle)
+        self.section.set_text(section)
+        self.background.set_visible_child_name(page)
+        self.grid.set_visible_child_name(page)
+        self.status.set_text('')
+        if focus:
+            self.focus_card()
+
+    def focus_card(self):
+        self.tiles[self.remembered[self.page]].grab_focus()
+
+    def focus_changed(self, window, focus):
+        if self.focused is not None:
+            style(self.focused, 'focused', False)
+        self.focused = focus
+        if focus is not None:
+            style(focus, 'focused')
+            if focus in self.tiles:
+                self.remembered[self.page] = self.tiles.index(focus)
+
+    def hover_card(self, card, event):
+        if (card in self.tiles
+                and not self.modal and not self.opening and not self.active_app):
+            card.grab_focus()
+        return False
+
+    def availability(self, found):
+        for cards in self.cards.values():
+            for card in cards:
+                key = card.app_key
+                available = found.get(key, True)
+                text = APPS[key][1] if available else 'Indisponível'
+                card.detail.set_text(text)
+                style(card.detail, 'missing', not available)
+                card.get_accessible().set_description(text)
+        self.available = found
+
+    def on_key(self, widget, event):
+        key = event.keyval
+        if self.active_app or self.opening or self.modal or self.maintenance_requested:
+            return True
+        if key in (Gdk.KEY_Escape, Gdk.KEY_F11):
+            return True
+        if Gdk.KEY_1 <= key <= Gdk.KEY_4:
+            self.show_page(list(PAGES)[key - Gdk.KEY_1])
+            return True
+        focus = self.get_focus()
+        nav = list(self.tabs.values())
+        if key in (Gdk.KEY_Return, Gdk.KEY_KP_Enter, Gdk.KEY_space):
+            if isinstance(focus, Gtk.Button) and focus.is_sensitive():
+                focus.clicked()
+            return True
+        directions = {Gdk.KEY_Left: 'left', Gdk.KEY_Right: 'right',
+                      Gdk.KEY_Up: 'up', Gdk.KEY_Down: 'down'}
+        if key not in directions:
+            return False
+        direction = directions[key]
+        if focus in self.tiles:
+            to = neighbour(self.tiles.index(focus), direction, len(self.tiles), self.columns)
+            if to == 'tabs':
+                self.tabs[self.page].grab_focus()
+            elif to == 'utility':
+                self.desktop.grab_focus()
+            else:
+                self.tiles[to].grab_focus()
+        elif focus in nav:
+            if direction == 'down':
+                self.show_page(list(PAGES)[nav.index(focus)])
+            elif direction in ('left', 'right'):
+                index = nav.index(focus) + (-1 if direction == 'left' else 1)
+                nav[max(0, min(len(nav) - 1, index))].grab_focus()
+        elif focus != self.desktop or direction == 'up':
+            self.focus_card()
+        return True
