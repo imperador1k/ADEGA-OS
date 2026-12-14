@@ -116,6 +116,9 @@ class Screen:
         self.busy.add(self.busy_label)
         self.root.add_overlay(self.busy)
         self.root.set_overlay_pass_through(self.busy, True)
+        self.shade = style(Gtk.Box(), 'shade')
+        self.shade.set_no_show_all(True)
+        self.root.add_overlay(self.shade)
         self.focused = None
         self.connect('set-focus', self.focus_changed)
         self.connect('key-press-event', self.on_key)
@@ -165,6 +168,7 @@ class Screen:
     def show_page(self, page, focus=True):
         if self.active_app is not None or self.opening or self.modal:
             return
+        position = self.remembered[page]
         self.page = page
         self.tiles = self.cards[page]
         self.columns = 3 if len(self.tiles) in (3, 6) else 4
@@ -178,6 +182,7 @@ class Screen:
         self.background.set_visible_child_name(page)
         self.grid.set_visible_child_name(page)
         self.status.set_text('')
+        self.remembered[page] = position
         if focus:
             self.focus_card()
 

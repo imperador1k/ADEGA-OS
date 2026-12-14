@@ -1,4 +1,5 @@
 """Execute desktop effects only in the kiosk launcher process, not in the core."""
+from concurrent.futures import Future
 import os
 import pwd
 import threading
@@ -16,6 +17,13 @@ def make_dispatch(window, apps, idle_add, local):
         finished = threading.Event()
         cancelled = threading.Event()
         result = []
+        pending = []
+
+        def started(request):
+            if not request.cancelled() and request.result():
+                result.append('launched')
+            finished.set()
+
         def apply():
             try:
                 if cancelled.is_set() or window.maintenance_requested:
@@ -24,12 +32,18 @@ def make_dispatch(window, apps, idle_add, local):
                     if window.active_app is not None:
                         raise ApiError(409,'APP_ALREADY_OPEN')
                     name, *_, argv = apps[args['id']]
-                    window.launch(None,name,argv)
+                    request = window.launch(None,name,argv)
+                    if isinstance(request, Future):
+                        pending.append(request)
+                        request.add_done_callback(started)
+                        if cancelled.is_set():
+                            request.cancel()
+                        return False
                     if window.active_app is None:
                         raise ApiError(503,'APPLICATION_UNAVAILABLE')
                     result.append('launched')
                 else:
-                    if window.active_app is not None:
+                    if window.active_app is not None or getattr(window, 'opening', None):
                         window.return_to_adega()
                     else:
                         window.fullscreen()
@@ -38,11 +52,14 @@ def make_dispatch(window, apps, idle_add, local):
             except (ApiError, OSError, KeyError, RuntimeError):
                 pass
             finally:
-                finished.set()
+                if not pending:
+                    finished.set()
             return False
         idle_add(apply)
         if not finished.wait(2.5):
             cancelled.set()
+            if pending:
+                pending[0].cancel()
         if not result:
             raise ApiError(503,'ACTION_FAILED')
         return result[0]
