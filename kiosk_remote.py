@@ -46,6 +46,8 @@ def make_dispatch(window, apps, idle_add, local):
                     if window.active_app is not None or getattr(window, 'opening', None):
                         window.return_to_adega()
                     else:
+                        if hasattr(window, 'wake'):
+                            window.wake()
                         window.fullscreen()
                         window.present()
                     result.append('dispatched')

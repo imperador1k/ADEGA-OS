@@ -1,5 +1,6 @@
 {
   "adega_ui/__init__.py": "50e3ce5fc1f901165410b8726df78d74eb4a50e384f5fcbf36e89ac9fe3acb9b",
+  "adega_ui/ambient.py": "b1832d3763a99c12326315a833692407f1d9d25eaf089d3ee6cca3552f1bcf50",
   "adega_ui/assets/arch.svg": "94cb48acb108933f84837249a9b90a5fceb79d9d14a1e099fe22ce4d58a52717",
   "adega_ui/assets/art/antenna.svg": "4ada578c32fd8d21ac8ff922ab44e164c47b7e12b1d5b79ff11a52780d65e8b1",
   "adega_ui/assets/art/arcade.svg": "76e4b0681945e8dc38cc16c2d5095553a29e6ef622f3a941eff10b5842475232",
@@ -23,10 +24,10 @@
   "adega_ui/assets/type/Manrope-LICENSE.txt": "638bcd49dc65d44e9b7c427147ace7929dce7f1b51ea36c841c00c1fd500df21",
   "adega_ui/catalog.py": "dac2962db2d3e520c50c6d82ea730e502a4987058b63cb3d00abfdc76d17ed82",
   "adega_ui/navigation.py": "0484e413cd3d500eacfcbb220b038a883a175bf151da113e8280e8316c009787",
-  "adega_ui/screen.py": "d413ec8a5a1fb30cf0b52d41d8c8e0c38c38942a04ee1aa5de4eaf8af32a8d65",
+  "adega_ui/screen.py": "d320f7ed7250e5476f61a27453b6c03657ee557804e8f47da4ba0f267bed2cd1",
   "adega_ui/theme.css": "085674c506afc1ceb3c811bc747539e4d5d9354201a815369b74260c54f147ab",
   "adega_ui/theme.py": "8c58b8c1c26cfd383af0c0265bb10d467e3d66b74cd173e60c5d750a9d784366",
   "adega_ui/widgets.py": "4ce8a3cf49830879b13b8106aa5e8fd4e74eff22eb27c13861def9f5ef25f78c",
-  "kiosk_remote.py": "3377ee1969336f0ba0c8d63aac48c2312eab0854038fbc625687528730272c12",
-  "launcher.py": "070b9b9a6f3dbc07105244806097e123ae089fe4fd7b6dcc8bd6bbad5dfbf441"
+  "kiosk_remote.py": "c5e8bd22880dc5083e6e314c53133ac3d8613e2b4583d04d4c6164bb773a45fc",
+  "launcher.py": "29412815d8279e80410b18be2727d85c9b2a7bde93534b15eae0601a4e933348"
 }

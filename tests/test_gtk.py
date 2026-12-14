@@ -29,7 +29,8 @@ class ScreenTest(unittest.TestCase):
         self.available = patch.object(L, 'installed', return_value=dict.fromkeys(L.APPS, True))
         self.available.start()
         self.addCleanup(self.available.stop)
-        self.w = w = L.AdegaLauncher()
+        with patch.dict(os.environ, ADEGA_AMBIENT_MINUTES='5'):
+            self.w = w = L.AdegaLauncher()
         self.addCleanup(w.destroy)
         w.log_dir = self.directory
         w.show_all()
@@ -46,6 +47,21 @@ class ScreenTest(unittest.TestCase):
 
     def key(self, code):
         self.assertTrue(self.w.on_key(self.w, SimpleNamespace(keyval=code)))
+
+    def test_idle_only_when_free_and_first_key_consumed(self):
+        w = self.w
+        w.ambient.last -= 360
+        w.tick()
+        self.assertTrue(w.ambient.frame.get_visible())
+        with patch.object(L, 'start_process') as spawn:
+            self.key(Gdk.KEY_Return)
+            spawn.assert_not_called()
+        self.assertFalse(w.ambient.frame.get_visible())
+        w.request_maintenance()
+        w.ambient.last -= 360
+        w.tick()
+        self.assertFalse(w.ambient.frame.get_visible())
+        w.modal.response(Gtk.ResponseType.CANCEL)
 
     def test_focus_and_boundaries(self):
         w = self.w
@@ -143,6 +159,9 @@ Gtk.main()
             with patch.dict(L.APPS, {'kodi': app}):
                 self.assertEqual(call('app.launch', {'id': 'kodi'}), 'launched')
                 self.wait(lambda: w.active_app and w.active_app[2].seen)
+                w.ambient.last -= 360
+                w.tick()
+                self.assertFalse(w.ambient.frame.get_visible())
                 self.assertTrue(w.return_bar.get_visible())
                 self.assertFalse(w.return_bar.get_accept_focus())
                 with self.assertRaises(ApiError):

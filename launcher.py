@@ -133,6 +133,7 @@ class AdegaLauncher(Gtk.Window, Screen):
     def launch(self, button, name, argv):
         if self.active_app or self.opening or self.modal or self.maintenance_requested or self.closed:
             return None
+        self.wake()
         key = next((k for k, item in APPS.items() if (item[0], item[-1]) == (name, argv)), None)
         if key is None:
             return None
@@ -255,6 +256,7 @@ class AdegaLauncher(Gtk.Window, Screen):
         return True
 
     def restore(self):
+        self.wake()
         self.active_app = None
         self.return_requested = False
         self.return_bar.hide()

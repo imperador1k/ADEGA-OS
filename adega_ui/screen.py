@@ -1,8 +1,10 @@
 """One focus chain over a persistent menu and cached page widgets."""
 from datetime import datetime
+import os
 
 from gi.repository import Gdk, GLib, Gtk
 
+from .ambient import Ambient
 from .catalog import APPS, PAGES, clock_text
 from .navigation import neighbour
 from .theme import GOLD, MOTION, set_image, stylesheet, load_fonts
@@ -15,6 +17,8 @@ class Screen:
 
     def build(self):
         load_fonts()
+        if os.getenv('ADEGA_REDUCED_MOTION') == '1':
+            Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
         self.provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -119,6 +123,8 @@ class Screen:
         self.shade = style(Gtk.Box(), 'shade')
         self.shade.set_no_show_all(True)
         self.root.add_overlay(self.shade)
+        idle = os.getenv('ADEGA_AMBIENT_MINUTES', '')
+        self.ambient = Ambient(self, int(idle) * 60) if idle.isdecimal() and len(idle) < 4 and int(idle) else None
         self.focused = None
         self.connect('set-focus', self.focus_changed)
         self.connect('key-press-event', self.on_key)
@@ -159,7 +165,10 @@ class Screen:
                 set_image(card.picture, art, px(width), colour)
 
     def tick(self):
-        greeting, time, date = clock_text(datetime.now())
+        now = datetime.now()
+        greeting, time, date = clock_text(now)
+        if self.ambient:
+            self.ambient.check(now, time, date)
         self.eyebrow.set_text(PAGES[self.page][2] or greeting)
         self.clock.set_text(time)
         self.date.set_text(date)
@@ -168,6 +177,7 @@ class Screen:
     def show_page(self, page, focus=True):
         if self.active_app is not None or self.opening or self.modal:
             return
+        self.wake()
         position = self.remembered[page]
         self.page = page
         self.tiles = self.cards[page]
@@ -198,7 +208,11 @@ class Screen:
             if focus in self.tiles:
                 self.remembered[self.page] = self.tiles.index(focus)
 
+    def wake(self):
+        return bool(self.ambient and self.ambient.wake())
+
     def hover_card(self, card, event):
+        self.wake()
         if (card in self.tiles
                 and not self.modal and not self.opening and not self.active_app):
             card.grab_focus()
@@ -216,6 +230,8 @@ class Screen:
         self.available = found
 
     def on_key(self, widget, event):
+        if self.wake():
+            return True
         key = event.keyval
         if self.active_app or self.opening or self.modal or self.maintenance_requested:
             return True
