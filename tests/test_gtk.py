@@ -1,0 +1,175 @@
+"""Opt-in, isolated Xvfb only. Never opens a real entertainment application."""
+from concurrent.futures import ThreadPoolExecutor
+import os
+from pathlib import Path
+import subprocess
+import sys
+import tempfile
+import threading
+import time
+from types import SimpleNamespace
+import unittest
+from unittest.mock import Mock, patch
+
+ISOLATED = os.environ.get('ADEGA_TEST_XVFB') == '1'
+if ISOLATED:
+    import launcher as L
+    from gi.repository import Gdk, GLib, Gtk
+    import kiosk_remote
+    from backend.core_v2.identity import ApiError
+    from backend.core_v2.kiosk_bridge import KioskAdapter, KioskAgent
+
+
+@unittest.skipUnless(ISOLATED, 'requires scripts/test-x11.sh')
+class ScreenTest(unittest.TestCase):
+    def setUp(self):
+        temp = tempfile.TemporaryDirectory()
+        self.addCleanup(temp.cleanup)
+        self.directory = Path(temp.name)
+        self.available = patch.object(L, 'installed', return_value=dict.fromkeys(L.APPS, True))
+        self.available.start()
+        self.addCleanup(self.available.stop)
+        self.w = w = L.AdegaLauncher()
+        self.addCleanup(w.destroy)
+        w.log_dir = self.directory
+        w.show_all()
+        w.focus_card()
+        self.wait(lambda: w.is_active() and w.available)
+
+    def wait(self, condition, timeout=5):
+        until = time.monotonic() + timeout
+        while not condition():
+            if time.monotonic() > until:
+                self.fail('Timed out waiting for GTK event')
+            Gtk.main_iteration_do(False)
+            time.sleep(.003)
+
+    def key(self, code):
+        self.assertTrue(self.w.on_key(self.w, SimpleNamespace(keyval=code)))
+
+    def test_focus_and_boundaries(self):
+        w = self.w
+        self.key(Gdk.KEY_Right)
+        self.key(Gdk.KEY_Down)
+        self.assertIs(w.get_focus(), w.tiles[5])
+        self.key(Gdk.KEY_Down)
+        self.assertIs(w.get_focus(), w.desktop)
+        self.key(Gdk.KEY_Up)
+        self.assertIs(w.get_focus(), w.tiles[5])
+        self.key(Gdk.KEY_Up)
+        self.key(Gdk.KEY_Up)
+        self.key(Gdk.KEY_Right)
+        self.key(Gdk.KEY_Return)
+        self.assertEqual(w.page, 'Television')
+        self.assertIs(w.get_focus(), w.tiles[0])
+        self.key(Gdk.KEY_1)
+        self.assertIs(w.get_focus(), w.tiles[1])
+        self.key(Gdk.KEY_F11)
+        self.key(Gdk.KEY_Escape)
+        self.assertFalse(w.maintenance_requested)
+
+    def test_dialog_and_unavailable(self):
+        w = self.w
+        w.desktop.grab_focus()
+        w.request_maintenance()
+        self.assertEqual(w.modal.get_focus().get_label(), 'Cancelar')
+        w.modal.response(Gtk.ResponseType.CANCEL)
+        self.assertFalse(w.maintenance_requested)
+        self.assertIs(w.get_focus(), w.desktop)
+        w.availability({'kodi': False})
+        with patch.object(L, 'start_process') as spawn:
+            w.tiles[0].clicked()
+            self.assertIn('indisponível', w.modal.get_title())
+            w.modal.response(Gtk.ResponseType.CANCEL)
+            self.assertIsNone(w.launch(None, 'Kodi', ['other']))
+            spawn.assert_not_called()
+
+    def test_failed_spawn_unblocks_controls(self):
+        w = self.w
+        with patch.object(L, 'start_process', side_effect=OSError('simulated')):
+            w.tiles[0].clicked()
+            self.wait(lambda: w.modal)
+            self.assertTrue(w.layout.get_sensitive())
+            self.assertFalse(w.return_bar.get_visible())
+            w.modal.response(Gtk.ResponseType.CANCEL)
+            self.assertIs(w.get_focus(), w.tiles[0])
+
+    def test_cancel_during_startup(self):
+        w = self.w
+        gate = threading.Event()
+        with patch.object(L, 'list_windows', side_effect=lambda: gate.wait(2)), \
+                patch.object(subprocess, 'Popen') as spawn:
+            w.tiles[0].clicked()
+            self.assertTrue(w.busy.get_reveal_child())
+            self.assertIsNone(w.launch(None, 'Kodi', ['kodi']))
+            w.return_button.clicked()
+            gate.set()
+            self.wait(lambda: not w.opening)
+            spawn.assert_not_called()
+            self.assertIsNone(w.active_app)
+
+    def test_remote_and_overlay_with_real_x11_windows(self):
+        w = self.w
+        local = Mock()
+        dispatch = kiosk_remote.make_dispatch(w, L.APPS, GLib.idle_add, local)
+        socket = self.directory / 'test.sock'
+        agent = KioskAgent(dispatch, socket, os.getuid()).start()
+        self.addCleanup(agent.close)
+        client = KioskAdapter(socket, os.getuid())
+        pool = ThreadPoolExecutor(1)
+        self.addCleanup(pool.shutdown)
+
+        def call(action, args):
+            reply = pool.submit(client.dispatch, action, args)
+            self.wait(reply.done)
+            return reply.result()
+
+        # Substitute only the test catalogue entry. wmctrl, Xfwm4, Unix socket,
+        # process creation and focus restoration run through production paths.
+        w.tiles[2].grab_focus()
+        for mode in ('fullscreen', 'maximize'):
+            argv = [sys.executable, '-c', f"""
+import gi
+gi.require_version('Gtk','3.0')
+from gi.repository import Gtk, GLib
+window = Gtk.Window(title='ADEGA TEST')
+window.connect('destroy', Gtk.main_quit)
+window.{mode}()
+window.show_all()
+GLib.timeout_add_seconds(9, Gtk.main_quit)
+Gtk.main()
+"""]
+            app = (*L.APPS['kodi'][:-1], argv)
+            with patch.dict(L.APPS, {'kodi': app}):
+                self.assertEqual(call('app.launch', {'id': 'kodi'}), 'launched')
+                self.wait(lambda: w.active_app and w.active_app[2].seen)
+                self.assertTrue(w.return_bar.get_visible())
+                self.assertFalse(w.return_bar.get_accept_focus())
+                with self.assertRaises(ApiError):
+                    call('app.launch', {'id': 'kodi'})
+                if mode == 'fullscreen':
+                    self.assertEqual(call('app.home', {}), 'dispatched')
+                else:
+                    w.return_button.clicked()
+                self.wait(lambda: not w.active_app and w.is_active())
+                self.assertIs(w.get_focus(), w.tiles[2])
+                self.assertFalse(w.return_bar.get_visible())
+                self.wait(lambda: all(child.poll() is not None for child in w.children))
+                w.reap()
+
+
+@unittest.skipUnless(ISOLATED, 'requires scripts/test-x11.sh')
+class MainTest(unittest.TestCase):
+    def test_maintenance_exit_closes_bridge(self):
+        bridge = Mock()
+
+        def start(window, apps, idle):
+            def leave():
+                window.request_maintenance()
+                window.modal.response(Gtk.ResponseType.OK)
+                return False
+            idle(leave)
+            return bridge
+        with patch.object(kiosk_remote, 'start', start), patch.object(L, 'installed', return_value={}):
+            self.assertEqual(L.main(), 42)
+        bridge.close.assert_called_once()
