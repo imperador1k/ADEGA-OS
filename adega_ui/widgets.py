@@ -1,6 +1,5 @@
 """Native GTK widgets, including non-blocking kiosk dialogs."""
 from gi.repository import Gdk, Gtk
-from .theme import set_image
 
 
 def style(widget, css, active=True):

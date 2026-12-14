@@ -24,10 +24,10 @@
   "adega_ui/assets/type/Manrope-LICENSE.txt": "638bcd49dc65d44e9b7c427147ace7929dce7f1b51ea36c841c00c1fd500df21",
   "adega_ui/catalog.py": "dac2962db2d3e520c50c6d82ea730e502a4987058b63cb3d00abfdc76d17ed82",
   "adega_ui/navigation.py": "0484e413cd3d500eacfcbb220b038a883a175bf151da113e8280e8316c009787",
-  "adega_ui/screen.py": "d320f7ed7250e5476f61a27453b6c03657ee557804e8f47da4ba0f267bed2cd1",
-  "adega_ui/theme.css": "085674c506afc1ceb3c811bc747539e4d5d9354201a815369b74260c54f147ab",
-  "adega_ui/theme.py": "8c58b8c1c26cfd383af0c0265bb10d467e3d66b74cd173e60c5d750a9d784366",
-  "adega_ui/widgets.py": "4ce8a3cf49830879b13b8106aa5e8fd4e74eff22eb27c13861def9f5ef25f78c",
+  "adega_ui/screen.py": "f2b221fb5ae4adb77c5d84955a507c7d18cb6e2668cc9352a1025f7b61784df3",
+  "adega_ui/theme.css": "41eeadaa81a07113aa2fe2c243c964a8e64c91e6395a7aba6a6217f7fc4e7d4d",
+  "adega_ui/theme.py": "deb3148067e345af1763c5b030b7912abbe42d3654c50d0cc0a617a671635979",
+  "adega_ui/widgets.py": "a364b84b2906fcc1497f83e43da2085ec3ca94d26670810222b9a4b640400e8e",
   "kiosk_remote.py": "c5e8bd22880dc5083e6e314c53133ac3d8613e2b4583d04d4c6164bb773a45fc",
   "launcher.py": "29412815d8279e80410b18be2727d85c9b2a7bde93534b15eae0601a4e933348"
 }

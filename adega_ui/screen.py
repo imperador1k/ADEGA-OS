@@ -1,6 +1,7 @@
 """One focus chain over a persistent menu and cached page widgets."""
 from datetime import datetime
 import os
+import time
 
 from gi.repository import Gdk, GLib, Gtk
 
@@ -24,8 +25,10 @@ class Screen:
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
         self.scale = 1
         self.dimensions = None
+        self.last_switch = 0
+        self.resume_motion = None
         self.remembered = dict.fromkeys(PAGES, 0)
-        self.tabs, self.shelves, self.cards, self.scenes = {}, {}, {}, {}
+        self.tabs, self.shelves, self.cards = {}, {}, {}
         self.page = 'Home'
         self.tiles = []
         self.root = Gtk.Overlay()
@@ -37,7 +40,6 @@ class Screen:
         for page in PAGES:
             scene = style(style(Gtk.Box(), 'scene'), page)
             self.background.add_named(scene, page)
-            self.scenes[page] = scene
         self.layout = column()
         self.root.add_overlay(self.layout)
         self.header = Gtk.Box()
@@ -189,12 +191,30 @@ class Screen:
         self.title.set_markup(f'{lead}<i><span foreground="{GOLD}">{tail}</span></i>')
         self.subtitle.set_text(subtitle)
         self.section.set_text(section)
-        self.background.set_visible_child_name(page)
+        # A burst of key presses should not queue expensive full-scene blends.
+        now = time.monotonic()
+        width, height = self.dimensions or (0, 0)
+        large = width * height * self.get_scale_factor() ** 2 > 1920 * 1080
+        quick = now - self.last_switch < .38
+        mode = Gtk.StackTransitionType.NONE if large or quick else Gtk.StackTransitionType.CROSSFADE
+        if quick:
+            style(self.layout, 'rapid')
+            if self.resume_motion:
+                GLib.source_remove(self.resume_motion)
+            self.resume_motion = GLib.timeout_add(400, self.finish_burst)
+        self.background.set_visible_child_full(page, mode)
+        self.last_switch = now
         self.grid.set_visible_child_name(page)
         self.status.set_text('')
         self.remembered[page] = position
         if focus:
             self.focus_card()
+
+    def finish_burst(self):
+        self.resume_motion = None
+        if not self.closed:
+            style(self.layout, 'rapid', False)
+        return False
 
     def focus_card(self):
         self.tiles[self.remembered[self.page]].grab_focus()

@@ -48,6 +48,28 @@ class ScreenTest(unittest.TestCase):
     def key(self, code):
         self.assertTrue(self.w.on_key(self.w, SimpleNamespace(keyval=code)))
 
+    def test_missing_assets_are_optional(self):
+        from adega_ui import theme
+        with patch.object(theme, 'ASSETS', self.directory):
+            self.assertIsNone(theme.picture('missing', 80, '#ffffff'))
+            self.assertNotIn(b'url(', theme.stylesheet(1))
+
+    def test_process_ends_before_window(self):
+        w = self.w
+        child = Mock(returncode=1)
+        child.poll.return_value = 1
+        tracker = L.WindowTracker({1}, time.monotonic() - 10)
+        tracker.empty_since = time.monotonic() - 8
+        w.origin = w.tiles[0]
+        w.active_app = 'Kodi', child, tracker
+        w.show_return_bar()
+        with patch.object(L, 'list_windows', return_value={1}):
+            w.monitor_app()
+            self.wait(lambda: w.modal)
+        self.assertIsNone(w.active_app)
+        self.assertFalse(w.return_bar.get_visible())
+        w.modal.response(Gtk.ResponseType.CANCEL)
+
     def test_idle_only_when_free_and_first_key_consumed(self):
         w = self.w
         w.ambient.last -= 360

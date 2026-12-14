@@ -3,7 +3,7 @@
 set -eu
 cd "$(dirname "$0")/.."
 temp=$(mktemp -d)
-trap 'rm -rf -- "$temp"' EXIT
+trap 'sleep .4; rm -rf -- "$temp"' EXIT
 export HOME=$temp XDG_CACHE_HOME=$temp/cache XDG_CONFIG_HOME=$temp/config XDG_RUNTIME_DIR=$temp
 export GDK_BACKEND=x11 NO_AT_BRIDGE=1 PYTHONDONTWRITEBYTECODE=1
 xvfb-run -a -s "-screen 0 ${SIZE:-1366x768}x24 -nolisten tcp" dbus-run-session -- sh -ec '

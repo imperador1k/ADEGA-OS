@@ -1,15 +1,15 @@
 """Process-local fonts, GTK3 styles and cached illustrations."""
 import ctypes
+import re
 from functools import lru_cache
 from pathlib import Path
-from gi.repository import GdkPixbuf, GLib, Gtk
+from gi.repository import GdkPixbuf, GLib
 from .catalog import APPS, PAGES
 
 ROOT = Path(__file__).resolve().parent
 ASSETS = ROOT / 'assets'
 MOTION = 210
 GOLD = '#e8c88c'
-IVORY = '#f3e9d7'
 
 
 def load_fonts():
@@ -47,7 +47,6 @@ def stylesheet(scale):
         return f'{round(size * scale)}px'
 
     css = (ROOT / 'theme.css').read_text()
-    import re
     css = re.sub(r'(\d+)u\b', lambda m: px(int(m[1])), css)
     for page, (_, scene, *_) in PAGES.items():
         path = ASSETS / 'scenes' / (scene + '.jpg')

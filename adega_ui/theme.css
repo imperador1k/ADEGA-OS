@@ -62,3 +62,5 @@ window#adega-return { background-color: @espresso; }
 #adega-return button { border: 1px solid @brass; border-radius: 0; color: @paper; padding: 5u 12u; font-size: 14u; }
 #adega-return button:hover { background-color: @gold; color: @deep; }
 .shade { background-color: rgba(15,9,6,.68); }
+/* Avoid animating every focus border over a moving full-screen backdrop. */
+.rapid button { transition: none; }
