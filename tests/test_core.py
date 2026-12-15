@@ -91,6 +91,23 @@ class Session(unittest.TestCase):
         self.assertEqual(supervise(wm, launch, sleep=Mock()), 0)
         self.assertEqual(launch.call_count, 2)
 
+    def test_busy_launch_never_opens_twice(self):
+        tracker = Mock(seen=True, closing=False)
+        window = Mock(maintenance_requested=False, active_app=None, opening=None, modal=None, closed=False)
+        dispatch = make_dispatch(window, APPS, lambda fn: fn(), Mock())
+        for opening, active, expected in [
+            (object(), None, 'APP_STARTING'),
+            (None, (APPS['lutris'][0], None, tracker), 'APP_ALREADY_OPEN'),
+            (None, ('Kodi', None, tracker), 'APP_OTHER_OPEN'),
+            (None, ('Kodi', None, Mock(closing=True)), 'APP_CLOSING'),
+            (None, ('Kodi', None, Mock(closing=False, seen=False)), 'APP_STARTING'),
+        ]:
+            window.active_app, window.opening = active, opening
+            with self.assertRaises(ApiError) as caught:
+                dispatch('app.launch', {'id':'lutris'})
+            self.assertEqual(caught.exception.code, expected)
+        window.launch.assert_not_called()
+
     def test_unix_bridge(self):
         with tempfile.TemporaryDirectory() as temp:
             path = Path(temp) / 'test.sock'

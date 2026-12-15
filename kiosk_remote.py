@@ -17,21 +17,40 @@ def make_dispatch(window, apps, idle_add, local):
         finished = threading.Event()
         cancelled = threading.Event()
         result = []
+        errors = []
         pending = []
 
         def started(request):
-            if not request.cancelled() and request.result():
-                result.append('launched')
-            finished.set()
+            try:
+                if not request.cancelled() and request.result():
+                    result.append('launched')
+                else:
+                    errors.append(ApiError(503, 'APPLICATION_UNAVAILABLE'))
+            except Exception:
+                errors.append(ApiError(503, 'LAUNCH_UNCONFIRMED'))
+            finally:
+                finished.set()
 
         def apply():
             try:
                 if cancelled.is_set() or window.maintenance_requested:
                     return False
                 if action == 'app.launch':
-                    if window.active_app is not None:
-                        raise ApiError(409,'APP_ALREADY_OPEN')
                     name, *_, argv = apps[args['id']]
+                    if window.opening is not None:
+                        raise ApiError(409, 'APP_STARTING')
+                    if getattr(window, 'modal', None) is not None or getattr(window, 'closed', False):
+                        raise ApiError(409, 'APP_BUSY')
+                    active = window.active_app
+                    if active is not None:
+                        if isinstance(active, tuple) and len(active) == 3:
+                            if getattr(active[2], 'closing', False):
+                                raise ApiError(409, 'APP_CLOSING')
+                            if not getattr(active[2], 'seen', True):
+                                raise ApiError(409, 'APP_STARTING')
+                            if active[0] == name:
+                                raise ApiError(409, 'APP_ALREADY_OPEN')
+                        raise ApiError(409, 'APP_OTHER_OPEN')
                     request = window.launch(None,name,argv)
                     if isinstance(request, Future):
                         pending.append(request)
@@ -51,7 +70,9 @@ def make_dispatch(window, apps, idle_add, local):
                         window.fullscreen()
                         window.present()
                     result.append('dispatched')
-            except (ApiError, OSError, KeyError, RuntimeError):
+            except ApiError as error:
+                errors.append(error)
+            except (OSError, KeyError, RuntimeError):
                 pass
             finally:
                 if not pending:
@@ -62,6 +83,10 @@ def make_dispatch(window, apps, idle_add, local):
             cancelled.set()
             if pending:
                 pending[0].cancel()
+            if action == 'app.launch':
+                raise ApiError(503, 'LAUNCH_UNCONFIRMED')
+        if errors:
+            raise errors[0]
         if not result:
             raise ApiError(503,'ACTION_FAILED')
         return result[0]

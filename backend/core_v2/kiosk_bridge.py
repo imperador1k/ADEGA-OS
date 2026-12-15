@@ -12,6 +12,12 @@ from .remote import validate_action
 
 SOCKET = Path('/run/adega-kiosk-bridge/input.sock')
 LIMIT = 8192
+# Only these coarse, reviewed outcomes cross the desktop trust boundary.
+LAUNCH_ERRORS = {
+    'APP_ALREADY_OPEN': 409, 'APP_OTHER_OPEN': 409, 'APP_STARTING': 409,
+    'APP_CLOSING': 409, 'APP_BUSY': 409, 'APPLICATION_UNAVAILABLE': 503,
+    'LAUNCH_UNCONFIRMED': 503, 'ADAPTER_UNAVAILABLE': 503,
+}
 
 
 def peer_uid(sock):
@@ -63,6 +69,10 @@ class KioskAdapter:
             raise ApiError(503, 'ADAPTER_UNAVAILABLE') from None
         if reply == {'status':'ok','result':'ready'} or reply == {'status':'ok','result':'dispatched'} or reply == {'status':'ok','result':'launched'}:
             return reply['result']
+        if request.get('action') == 'app.launch' and set(reply) == {'status', 'code'}:
+            code = reply['code']
+            if reply['status'] == 'error' and isinstance(code, str) and code in LAUNCH_ERRORS:
+                raise ApiError(LAUNCH_ERRORS[code], code)
         raise ApiError(503, 'ACTION_FAILED')
 
     def preflight(self):
@@ -141,7 +151,13 @@ class KioskAgent:
                         _, action, args = validate_action({'generation':1, **request})
                         if self.stop.is_set():
                             continue
-                        result = self.dispatch(action,args)
+                        try:
+                            result = self.dispatch(action,args)
+                        except ApiError as error:
+                            if action == 'app.launch' and error.code in LAUNCH_ERRORS:
+                                send(conn, {'status':'error','code':error.code})
+                                continue
+                            raise
                         if result != ('launched' if action == 'app.launch' else 'dispatched'):
                             raise ValueError('invalid result')
                     send(conn, {'status':'ok','result':result})
