@@ -77,3 +77,14 @@ button.gear { color: @gold; font-size: 28u; padding: 1u 6u; }
 .preferences, .preferences.background, .preferences box, .preferences viewport, .preferences scrolledwindow { background-image: none; background-color: @espresso; color: @paper; }
 .preferences button { background-color: @walnut; }
 .preferences button.chosen { background-color: #493221; }
+
+/* Smart Experience: restrained contrast and large television controls. */
+.preferences .pref-close { border-radius: 22u; min-width: 32u; min-height: 32u; font-size: 30u; padding: 2u 12u; color: @gold; }
+.preferences .pref-tab { font-size: 17u; }
+.preferences .pref-row { background-color: alpha(@walnut,.2); padding: 10u 8u; border-radius: 7u; }
+.preferences scale trough { min-height: 10u; border-radius: 6u; background-color: #493221; }
+.preferences scale highlight { background-color: @brass; border-radius: 6u; }
+.preferences scale slider { min-width: 22u; min-height: 22u; background-image: none; background-color: @gold; border: 2u solid @deep; border-radius: 14u; }
+.preferences scale:focus slider { border-color: @paper; }
+.preferences combobox button { color: @paper; }
+.preferences checkbutton { padding: 10u 6u; }

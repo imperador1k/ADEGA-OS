@@ -7,6 +7,7 @@ from gi.repository import Gdk, GLib, Gtk
 
 from .ambient import Ambient
 from .settings import show_settings
+from . import smart_controls as smart
 from .catalog import APPS, PAGES, clock_text
 from .navigation import neighbour
 from .theme import GOLD, MOTION, set_image, stylesheet, load_fonts
@@ -19,8 +20,8 @@ class Screen:
 
     def build(self):
         load_fonts()
-        if os.getenv('ADEGA_REDUCED_MOTION') == '1':
-            Gtk.Settings.get_default().set_property('gtk-enable-animations', False)
+        self.appearance = smart.load_appearance()
+        Gtk.Settings.get_default().set_property('gtk-enable-animations', not self.appearance['reduced'])
         self.provider = Gtk.CssProvider()
         Gtk.StyleContext.add_provider_for_screen(self.get_screen(), self.provider,
                                                  Gtk.STYLE_PROVIDER_PRIORITY_APPLICATION)
@@ -119,9 +120,7 @@ class Screen:
         self.status.set_name('status')
         self.status.set_halign(Gtk.Align.CENTER)
         self.footer.pack_start(self.status, True, True, 0)
-        self.desktop = style(Gtk.Button(label='Manutenção'), 'utility')
-        self.desktop.connect('clicked', self.request_maintenance)
-        self.footer.pack_end(self.desktop, False, False, 0)
+        # Maintenance lives in Settings > Energy; the gear is the bottom navigation target.
         self.layout.add(self.footer)
         self.busy = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.CROSSFADE,
                                  transition_duration=130, halign=Gtk.Align.CENTER,
@@ -133,8 +132,7 @@ class Screen:
         self.shade = style(Gtk.Box(), 'shade')
         self.shade.set_no_show_all(True)
         self.root.add_overlay(self.shade)
-        idle = os.getenv('ADEGA_AMBIENT_MINUTES', '')
-        self.ambient = Ambient(self, int(idle) * 60) if idle.isdecimal() and len(idle) < 4 and int(idle) else None
+        self.ambient = Ambient(self,self.appearance['ambient']*60) if self.appearance['ambient'] else None
         self.focused = None
         self.connect('set-focus', self.focus_changed)
         self.connect('key-press-event', self.on_key)
@@ -150,7 +148,7 @@ class Screen:
         self.dimensions = size
         self.scale = min(size[0] / 1366, size[1] / 768)
         px = self.px
-        self.provider.load_from_data(stylesheet(self.scale))
+        self.provider.load_from_data(stylesheet(self.scale,self.appearance['scene']))
         self.background.set_size_request(-1, int(size[1] * .64))
         self.layout.set_margin_start(int(size[0] * .052))
         self.layout.set_margin_end(int(size[0] * .052))
@@ -175,10 +173,21 @@ class Screen:
                 width = 94 if len(self.cards[page]) > 4 else 135
                 set_image(card.picture, art, px(width), colour)
 
+    def apply_appearance(self, value):
+        self.appearance = smart.normalise(value)
+        Gtk.Settings.get_default().set_property('gtk-enable-animations',not self.appearance['reduced'])
+        self.provider.load_from_data(stylesheet(self.scale,self.appearance['scene']))
+        delay = self.appearance['ambient']
+        if self.ambient:
+            self.ambient.wake()
+            self.ambient.delay = delay*60
+        elif delay:
+            self.ambient = Ambient(self,delay*60)
+
     def tick(self):
         now = datetime.now()
         greeting, time, date = clock_text(now)
-        if self.ambient:
+        if self.ambient and self.appearance['ambient']:
             self.ambient.check(now, time, date)
         self.eyebrow.set_text(PAGES[self.page][2] or greeting)
         self.clock.set_text(time)
@@ -205,7 +214,7 @@ class Screen:
         width, height = self.dimensions or (0, 0)
         large = width * height * self.get_scale_factor() ** 2 > 1920 * 1080
         quick = now - self.last_switch < .38
-        mode = Gtk.StackTransitionType.NONE if large or quick else Gtk.StackTransitionType.CROSSFADE
+        mode = Gtk.StackTransitionType.NONE if large or quick or self.appearance['reduced'] else Gtk.StackTransitionType.CROSSFADE
         if quick:
             style(self.layout, 'rapid')
             if self.resume_motion:
@@ -266,7 +275,7 @@ class Screen:
             return True
         if key in (Gdk.KEY_Escape, Gdk.KEY_F11):
             return True
-        if Gdk.KEY_1 <= key <= Gdk.KEY_4:
+        if Gdk.KEY_1 <= key < Gdk.KEY_1 + len(PAGES):
             self.show_page(list(PAGES)[key - Gdk.KEY_1])
             return True
         focus = self.get_focus()
@@ -285,13 +294,13 @@ class Screen:
             if to == 'tabs':
                 self.tabs[self.page].grab_focus()
             elif to == 'utility':
-                self.desktop.grab_focus()
+                self.gear.grab_focus()
             else:
                 self.tiles[to].grab_focus()
         elif focus == self.gear:
             if direction == 'left':
                 nav[-1].grab_focus()
-            elif direction == 'down':
+            elif direction in ('up','down'):
                 self.focus_card()
         elif focus == nav[-1] and direction == 'right':
             self.gear.grab_focus()
@@ -301,6 +310,6 @@ class Screen:
             elif direction in ('left', 'right'):
                 index = nav.index(focus) + (-1 if direction == 'left' else 1)
                 nav[max(0, min(len(nav) - 1, index))].grab_focus()
-        elif focus != self.desktop or direction == 'up':
+        else:
             self.focus_card()
         return True

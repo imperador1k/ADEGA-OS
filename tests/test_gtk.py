@@ -91,7 +91,7 @@ class ScreenTest(unittest.TestCase):
         self.key(Gdk.KEY_Down)
         self.assertIs(w.get_focus(), w.tiles[5])
         self.key(Gdk.KEY_Down)
-        self.assertIs(w.get_focus(), w.desktop)
+        self.assertIs(w.get_focus(), w.gear)
         self.key(Gdk.KEY_Up)
         self.assertIs(w.get_focus(), w.tiles[5])
         self.key(Gdk.KEY_Up)
@@ -108,12 +108,12 @@ class ScreenTest(unittest.TestCase):
 
     def test_dialog_and_unavailable(self):
         w = self.w
-        w.desktop.grab_focus()
+        w.gear.grab_focus()
         w.request_maintenance()
         self.assertEqual(w.modal.get_focus().get_label(), 'Cancelar')
         w.modal.response(Gtk.ResponseType.CANCEL)
         self.assertFalse(w.maintenance_requested)
-        self.assertIs(w.get_focus(), w.desktop)
+        self.assertIs(w.get_focus(), w.gear)
         w.availability({'kodi': False})
         with patch.object(L, 'start_process') as spawn:
             w.tiles[0].clicked()
@@ -239,11 +239,13 @@ class SettingsTest(unittest.TestCase):
             self.wait(lambda: not dialog.loading)
             self.assertEqual(dialog.last[0],'10.0.0.7')
             capture('connect')
-            for n in range(1,6):
+            for n in range(1,7):
                 dialog.tabs[n].clicked()
                 self.wait(lambda: not dialog.loading)
                 self.assertIsNotNone(dialog.last)
                 self.assertTrue(dialog.content.get_children())
                 capture('settings'+str(n))
-            dialog.destroy()
+            self.assertEqual(dialog.close_button.get_label(),'×')
+            self.assertFalse(hasattr(w,'desktop'))
+            dialog.close_button.clicked()
             self.assertIsNone(w.modal)

@@ -42,13 +42,15 @@ def set_image(image, name, size, colour):
     image.set_from_pixbuf(picture(name, size, colour))
 
 
-def stylesheet(scale):
+def stylesheet(scale, home_scene='sala'):
     def px(size):
         return f'{round(size * scale)}px'
 
     css = (ROOT / 'theme.css').read_text()
     css = re.sub(r'(\d+)u\b', lambda m: px(int(m[1])), css)
     for page, (_, scene, *_) in PAGES.items():
+        if page == 'Home' and home_scene in ('sala','cinema','musica','xadrez'):
+            scene = home_scene
         path = ASSETS / 'scenes' / (scene + '.jpg')
         photo = f', url("{path.as_uri()}")' if path.is_file() else ''
         css += f"""
