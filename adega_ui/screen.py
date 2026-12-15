@@ -6,6 +6,7 @@ import time
 from gi.repository import Gdk, GLib, Gtk
 
 from .ambient import Ambient
+from .settings import show_settings
 from .catalog import APPS, PAGES, clock_text
 from .navigation import neighbour
 from .theme import GOLD, MOTION, set_image, stylesheet, load_fonts
@@ -68,6 +69,13 @@ class Screen:
         self.clock = label('', 'time')
         self.clockbox.add(self.date)
         self.clockbox.add(self.clock)
+        self.gear = style(Gtk.Button(), 'gear')
+        self.cog = Gtk.Image()
+        self.gear.add(self.cog)
+        self.gear.get_accessible().set_name('Definições')
+        self.gear.set_tooltip_text('Definições')
+        self.gear.connect('clicked', lambda _: show_settings(self))
+        self.clockbox.add(self.gear)
         self.header.pack_end(self.clockbox, False, False, 0)
 
         self.hero = column()
@@ -148,6 +156,7 @@ class Screen:
         self.layout.set_margin_end(int(size[0] * .052))
         self.layout.set_margin_top(px(29))
         self.layout.set_margin_bottom(px(26))
+        set_image(self.cog, 'settings', px(25), GOLD)
         self.clockbox.set_spacing(px(18))
         self.brand.set_spacing(px(11))
         self.nav.set_spacing(px(8))
@@ -279,6 +288,13 @@ class Screen:
                 self.desktop.grab_focus()
             else:
                 self.tiles[to].grab_focus()
+        elif focus == self.gear:
+            if direction == 'left':
+                nav[-1].grab_focus()
+            elif direction == 'down':
+                self.focus_card()
+        elif focus == nav[-1] and direction == 'right':
+            self.gear.grab_focus()
         elif focus in nav:
             if direction == 'down':
                 self.show_page(list(PAGES)[nav.index(focus)])

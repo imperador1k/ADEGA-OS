@@ -214,3 +214,36 @@ class MainTest(unittest.TestCase):
         with patch.object(kiosk_remote, 'start', start), patch.object(L, 'installed', return_value={}):
             self.assertEqual(L.main(), 42)
         bridge.close.assert_called_once()
+
+@unittest.skipUnless(ISOLATED, 'requires scripts/test-x11.sh')
+class SettingsTest(unittest.TestCase):
+    wait = ScreenTest.wait
+    setUp = ScreenTest.setUp
+
+    def test_settings(self):
+        from adega_ui import system
+        def capture(name):
+            target = os.getenv('ADEGA_PREVIEW')
+            if target:
+                deadline = time.monotonic()+.45
+                self.wait(lambda: time.monotonic() > deadline)
+                root = Gdk.get_default_root_window()
+                Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height()).savev(
+                    str(Path(target)/(name+'.png')),'png',[],[])
+        w = self.w
+        capture('menu')
+        with patch.object(system,'current_ip',return_value='10.0.0.7'), patch.object(
+                system,'QR',os.getenv('QR_BINARY',system.QR)):
+            w.gear.clicked()
+            dialog = w.modal
+            self.wait(lambda: not dialog.loading)
+            self.assertEqual(dialog.last[0],'10.0.0.7')
+            capture('connect')
+            for n in range(1,6):
+                dialog.tabs[n].clicked()
+                self.wait(lambda: not dialog.loading)
+                self.assertIsNotNone(dialog.last)
+                self.assertTrue(dialog.content.get_children())
+                capture('settings'+str(n))
+            dialog.destroy()
+            self.assertIsNone(w.modal)

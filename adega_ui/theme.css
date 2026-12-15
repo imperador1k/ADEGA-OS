@@ -64,3 +64,16 @@ window#adega-return { background-color: @espresso; }
 .shade { background-color: rgba(15,9,6,.68); }
 /* Avoid animating every focus border over a moving full-screen backdrop. */
 .rapid button { transition: none; }
+window.preferences { background-color: @espresso; border: 1px solid @brass; }
+.preferences .pref-title { font-family: "Adega Serif", Serif; font-size: 46u; color: @paper; }
+.preferences button { padding: 10u 18u; font-size: 17u; background-color: alpha(@walnut,.55); }
+.preferences button.chosen, .preferences button:hover { color: @gold; background-color: @walnut; }
+.preferences button:focus { border-color: @gold; color: @paper; }
+.preferences separator { background-color: alpha(@brass,.3); min-width: 1px; }
+.preferences .pref-row { border-bottom: 1px solid alpha(@brass,.2); padding: 7u 0; }
+.preferences .pref-value { color: @paper; font-weight: bold; }
+.preferences .connect-message { color: @gold; font-size: 16u; }
+button.gear { color: @gold; font-size: 28u; padding: 1u 6u; }
+.preferences, .preferences.background, .preferences box, .preferences viewport, .preferences scrolledwindow { background-image: none; background-color: @espresso; color: @paper; }
+.preferences button { background-color: @walnut; }
+.preferences button.chosen { background-color: #493221; }
