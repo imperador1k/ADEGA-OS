@@ -5,7 +5,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 from . import system, smart_controls as smart, display_trial
 from .approval import request_host
 from .widgets import column, label, style
-from .picker import Choice
+from .picker import Choice, style_popup
 
 SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização')
 
@@ -208,7 +208,8 @@ class Settings(Gtk.Dialog):
             return
         self.awaiting = True
         self.content.set_sensitive(False)
-        self.feedback.set_text('A aguardar autorização do anfitrião por SSH · 2 min')
+        self.feedback.set_text('Autorização local: Ctrl+Alt+F3, conta pessoal, adega-autorizar. Expira em 2 min.')
+        # The owner may authenticate on a separate local virtual terminal, or via SSH.
         def work():
             if not request_host(request, self.cancel) or self.cancel.is_set():
                 return False
@@ -219,6 +220,11 @@ class Settings(Gtk.Dialog):
             if not self.cancel.is_set():
                 self.awaiting = False
                 self.content.set_sensitive(True)
+                if done and request == 'maintenance':
+                    self.destroy()
+                    self.tv.maintenance_requested = True
+                    Gtk.main_quit()
+                    return
                 self.feedback.set_text('Pedido concluído.' if done else 'Pedido não autorizado, expirado ou sem resposta.')
                 self.refresh()
         self.tv.run_job(work, finish, lambda: finish(False))
@@ -261,7 +267,7 @@ class Settings(Gtk.Dialog):
             known.set_line_wrap(True)
             known.set_max_width_chars(55)
             self.content.add(known)
-            self.content.add(label('Alterações de rede: autorização do anfitrião ou sessão de manutenção.', 'hint'))
+            self.content.add(label('Alterações de rede: autoriza na consola local (Ctrl+Alt+F3) ou por SSH.', 'hint'))
             self.network_widgets = (info, scan, listing, known, {})
         info, scan, listing, known, buttons = self.network_widgets
         active = next((f'{name} · {signal}%' for used, _, signal, name, _ in points if used), None)
@@ -417,7 +423,7 @@ class Settings(Gtk.Dialog):
             box = Gtk.MessageDialog(transient_for=self, modal=True,
                       message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
                       text='Manter esta imagem?')
-            style(box,'adega-picker')
+            style_popup(box)
             box.format_secondary_text('O modo anterior regressa automaticamente se não confirmares.')
             box.add_button('Reverter',Gtk.ResponseType.CANCEL)
             box.add_button('Manter',Gtk.ResponseType.OK)
@@ -478,17 +484,15 @@ class Settings(Gtk.Dialog):
         self.services(*services)
 
     def power_page(self):
-        self.content.add(label('Apenas o anfitrião pode confirmar estes pedidos.', 'hint'))
+        self.content.add(label('Autorização do anfitrião na consola local ou por SSH.', 'hint'))
         self.button('Reiniciar o Acer', lambda: self.action('reboot'))
         self.button('Desligar o Acer', lambda: self.action('poweroff'))
         self.content.add(label('MANUTENÇÃO', 'eyebrow'))
-        self.content.add(label('Termina a sessão ADEGA para entrar com a conta pessoal protegida.', 'hint'))
+        self.content.add(label('Termina a sessão ADEGA após autorização do anfitrião.', 'hint'))
         self.button('Terminar sessão ADEGA', self.maintenance)
 
     def maintenance(self):
-        if not self.awaiting:
-            self.destroy()
-            self.tv.request_maintenance()
+        self.action('maintenance')
 
 
 def show_settings(tv):

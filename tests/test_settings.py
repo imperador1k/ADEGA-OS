@@ -7,9 +7,9 @@ from adega_ui.approval import parse
 
 class Safety(unittest.TestCase):
     def test_requests(self):
-        for req in ('wifi 01:23:AB:EF:AB:CD','volume 100','sink 2','poweroff','reboot'):
+        for req in ('wifi 01:23:AB:EF:AB:CD','volume 100','sink 2','poweroff','reboot','maintenance'):
             self.assertTrue(parse(req))
-        for req in ('reboot now','poweroff\n','volume 101','sink -1','wifi --help','wifi x; reboot','sh'):
+        for req in ('reboot now','poweroff\n','volume 101','sink -1','wifi --help','wifi x; reboot','sh','maintenance now','maintenance\n'):
             with self.assertRaises(ValueError):
                 parse(req)
 

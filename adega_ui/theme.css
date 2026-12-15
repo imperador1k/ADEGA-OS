@@ -141,3 +141,21 @@ window.adega-picker, window.adega-picker.background {
 .adega-picker button { background-color: #38281d; color: @paper; }
 .adega-picker button:focus { border-color: @gold; }
 .shade { background-color: rgba(15,9,6,.83); }
+
+/* Explicit GtkDialog surfaces: the system theme may paint dialog-vbox or viewport. */
+#adega-popup, #adega-popup.background, .adega-picker,
+#adega-popup .picker-surface, #adega-popup .picker-scroll,
+#adega-popup .picker-viewport, #adega-popup .picker-list,
+#adega-popup scrolledwindow, #adega-popup viewport {
+    background-image: none; background-color: #211710; color: #f3e9d7;
+}
+#adega-popup .dialog-vbox, #adega-popup .dialog-action-box,
+#adega-popup .message-area {
+    background-image: none; background-color: #211710; color: #f3e9d7;
+}
+#adega-popup label { background-image: none; background-color: transparent; color: #f3e9d7; }
+#adega-popup .hint { color: #cdbba4; }
+#adega-popup .picker-check, #adega-popup .pref-close label { color: #e8c88c; }
+#adega-popup button.picker-option.chosen label { color: #e8c88c; }
+#adega-popup .picker-title { color: #f3e9d7; }
+#adega-popup scrollbar trough { background-color: #211710; }

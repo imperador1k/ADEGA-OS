@@ -1,0 +1,3 @@
+#!/bin/sh
+# Run from the owner's authenticated terminal; never installed setuid.
+exec /usr/bin/sudo -k /usr/bin/python -I -B /opt/adega-kiosk-pilot/adega_ui/approval.py

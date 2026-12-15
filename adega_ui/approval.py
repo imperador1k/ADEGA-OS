@@ -10,12 +10,12 @@ import time
 
 ADDRESS = b'\0adega.settings.v1'
 BSSID = r'(?:[0-9A-F]{2}:){5}[0-9A-F]{2}'
-LABELS = {'reboot': 'Reiniciar o Acer', 'poweroff': 'Desligar o Acer',
+LABELS = {'maintenance': 'Terminar a sessão ADEGA', 'reboot': 'Reiniciar o Acer', 'poweroff': 'Desligar o Acer',
           'wifi': 'Ligar ao ponto de acesso', 'volume': 'Volume (%)', 'sink': 'Saída de som (índice)'}
 
 
 def parse(request):
-    if not re.fullmatch(r'(?:reboot|poweroff|wifi ' + BSSID +
+    if not re.fullmatch(r'(?:maintenance|reboot|poweroff|wifi ' + BSSID +
                         r'|volume (?:100|[1-9]?[0-9])|sink [0-9]{1,6})', request):
         raise ValueError('Pedido inválido')
     return request.partition(' ')[::2]

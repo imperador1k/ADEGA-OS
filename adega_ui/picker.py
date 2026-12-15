@@ -3,6 +3,15 @@ from gi.repository import Gdk, Gtk
 from .widgets import column, label, style
 
 
+def style_popup(box):
+    """Style the real dialog and its content, not the structural children."""
+    box.set_name('adega-popup')
+    style(box,'adega-picker')
+    style(box.get_content_area(),'picker-surface')
+    style(box.get_action_area(),'picker-surface')
+    return box
+
+
 class Choice(Gtk.Button):
     def __init__(self, owner, title, options=(), active=None, changed=None):
         super().__init__()
@@ -46,11 +55,14 @@ class Choice(Gtk.Button):
         box.set_title(self.title)
         box.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
         box.set_default_size(owner.px(530), -1)
-        style(box,'adega-picker')
+        style_popup(box)
         owner.picker = box
-        body = box.get_content_area()
+        surface = box.get_content_area()
+        surface.set_border_width(0)
+        body = column()
         body.set_border_width(owner.px(24))
         body.set_spacing(owner.px(12))
+        surface.pack_start(body,True,True,0)
         heading = Gtk.Box(spacing=owner.px(10))
         heading.pack_start(label(self.title,'picker-title'),True,True,0)
         close = style(Gtk.Button(label='×'),'pref-close')
@@ -58,12 +70,13 @@ class Choice(Gtk.Button):
         heading.pack_end(close,False,False,0)
         body.add(heading)
         body.add(label('Seleciona uma opção', 'hint'))
-        scroll = Gtk.ScrolledWindow()
+        scroll = style(Gtk.ScrolledWindow(),'picker-scroll')
         scroll.set_policy(Gtk.PolicyType.NEVER,Gtk.PolicyType.AUTOMATIC)
         scroll.set_min_content_height(owner.px(min(len(self.options),5)*48+8))
-        choices = column()
+        choices = style(column(),'picker-list')
         choices.set_spacing(owner.px(5))
         scroll.add(choices)
+        style(scroll.get_child(),'picker-viewport')
         body.add(scroll)
         buttons = []
         selected = None
