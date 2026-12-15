@@ -74,7 +74,8 @@ window.preferences { background-color: @espresso; border: 1px solid @brass; }
 .preferences .pref-value { color: @paper; font-weight: bold; }
 .preferences .connect-message { color: @gold; font-size: 16u; }
 button.gear { color: @gold; font-size: 28u; padding: 1u 6u; }
-.preferences, .preferences.background, .preferences box, .preferences viewport, .preferences scrolledwindow { background-image: none; background-color: @espresso; color: @paper; }
+/* Only actual surfaces are opaque. Structural boxes must not paint rectangles inside buttons. */
+.preferences, .preferences.background { background-image: none; background-color: @espresso; color: @paper; }
 .preferences button { background-color: @walnut; }
 .preferences button.chosen { background-color: #493221; }
 
@@ -88,3 +89,55 @@ button.gear { color: @gold; font-size: 28u; padding: 1u 6u; }
 .preferences scale:focus slider { border-color: @paper; }
 .preferences combobox button { color: @paper; }
 .preferences checkbutton { padding: 10u 6u; }
+
+/* Visual polish: no native blue/white popups, no filled text containers. */
+window.preferences, window.preferences.background,
+window.adega-picker, window.adega-picker.background {
+  background-image: none;
+  background-color: #211710;
+  color: @paper;
+  border: 1px solid #80613d;
+}
+.preferences box, .preferences label, .preferences image, .preferences viewport,
+.preferences scrolledwindow, .adega-picker box, .adega-picker label,
+.adega-picker image, .adega-picker viewport, .adega-picker scrolledwindow {
+  background-color: transparent; background-image: none; box-shadow: none; text-shadow: none;
+}
+.preferences .pref-sidebar { padding: 5u 6u 4u 0; }
+.preferences .pref-main { padding: 0 2u; }
+.preferences .pref-footnote { color: @sand; font-size: 13u; letter-spacing: 2u; }
+.preferences button.pref-nav {
+  background-color: transparent; border-radius: 9u; padding: 9u 12u;
+  border: 2u solid transparent; border-left: 3u solid transparent; color: @sand;
+}
+.preferences button.pref-nav.chosen {
+  background-color: #493221; border-left-color: @gold; color: @gold;
+}
+.preferences button.pref-nav:hover { background-color: #3a291d; color: @paper; }
+.preferences button.pref-nav:focus { border-color: @gold; color: @paper; }
+.preferences button.choice-row, .adega-picker button.picker-option {
+  background-image: none; background-color: #38281d; color: @paper;
+  border: 2u solid #4f3929; border-radius: 10u; padding: 11u 15u;
+}
+.preferences button.choice-row:hover, .adega-picker button.picker-option:hover {
+  background-color: #4a3524; color: @paper;
+}
+.preferences button.choice-row:focus, .adega-picker button.picker-option:focus {
+  border-color: @gold; color: @paper;
+}
+.adega-picker button.picker-option.chosen { background-color: #523a26; color: @gold; }
+.choice-value { font-weight: bold; }
+.choice-arrow, .picker-check { color: @gold; font-size: 23u; }
+.adega-picker .picker-title { font-family: "Adega Serif", Serif; font-size: 32u; color: @paper; }
+.adega-picker .pref-close, .preferences .pref-close { background-color: #38281d; color: @gold; border-radius: 22u; font-size: 27u; }
+.adega-picker .pref-close:focus, .preferences .pref-close:focus { border-color: @gold; }
+.preferences button.pref-primary { background-color: #c9a66b; color: #20150e; border-color: #c9a66b; }
+.preferences button.pref-primary:hover, .preferences button.pref-primary:focus { background-color: #e8c88c; color: #20150e; border-color: #f3e9d7; }
+.preferences .pref-row { background-color: #2b1f17; border-bottom-color: #473224; }
+.preferences checkbutton check { background-image: none; background-color: #38281d; color: @gold; border: 1px solid @brass; }
+.preferences checkbutton check:checked { background-color: #65472d; color: @paper; }
+.preferences scrollbar trough, .adega-picker scrollbar trough { background-color: #211710; }
+.preferences scrollbar slider, .adega-picker scrollbar slider { background-color: #8c6b46; border-radius: 8u; min-width: 7u; }
+.adega-picker button { background-color: #38281d; color: @paper; }
+.adega-picker button:focus { border-color: @gold; }
+.shade { background-color: rgba(15,9,6,.83); }

@@ -245,6 +245,32 @@ class SettingsTest(unittest.TestCase):
                 self.assertIsNotNone(dialog.last)
                 self.assertTrue(dialog.content.get_children())
                 capture('settings'+str(n))
+            from adega_ui.picker import Choice
+            from adega_ui import smart_controls
+            dialog.tabs[6].clicked()
+            self.wait(lambda: not dialog.loading)
+            choices = [widget for widget in dialog.content.get_children() if isinstance(widget,Choice)]
+            self.assertEqual(len(choices),2)
+            scene = choices[0]
+            before = scene.get_active_id()
+            scene.clicked()
+            self.assertIsNotNone(dialog.picker)
+            capture('picker')
+            dialog.picker.response(Gtk.ResponseType.CANCEL)
+            self.assertIsNone(dialog.picker)
+            self.assertEqual(scene.get_active_id(),before)
+            scene.clicked()
+            def visit(widget):
+                yield widget
+                if isinstance(widget,Gtk.Container):
+                    for child in widget.get_children():
+                        yield from visit(child)
+            options = [w for w in visit(dialog.picker) if isinstance(w,Gtk.Button) and w.get_style_context().has_class('picker-option')]
+            self.assertEqual(len(options),4)
+            options[1].clicked()
+            self.assertIsNone(dialog.picker)
+            self.assertEqual(scene.get_active_id(),'cinema')
+            self.assertIs(dialog.get_focus(),scene)
             self.assertEqual(dialog.close_button.get_label(),'×')
             self.assertFalse(hasattr(w,'desktop'))
             dialog.close_button.clicked()

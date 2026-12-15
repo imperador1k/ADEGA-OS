@@ -5,6 +5,7 @@ from gi.repository import Gdk, GdkPixbuf, GLib, Gtk
 from . import system, smart_controls as smart, display_trial
 from .approval import request_host
 from .widgets import column, label, style
+from .picker import Choice
 
 SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização')
 
@@ -15,14 +16,15 @@ class Settings(Gtk.Dialog):
         self.tv = parent
         self.px = px = parent.px
         self.set_title('Definições')
+        self.picker = None
         style(self, 'preferences')
         self.set_position(Gtk.WindowPosition.CENTER_ON_PARENT)
         self.set_default_size(px(1110), px(630))
         body = self.get_content_area()
         body.set_border_width(px(26))
-        row = Gtk.Box(spacing=px(32))
+        row = Gtk.Box(spacing=px(24))
         body.pack_start(row, True, True, 0)
-        left = column()
+        left = style(column(), 'pref-sidebar')
         left.set_spacing(px(6))
         left.set_size_request(px(242), -1)
         left.add(label('A D E G A', 'eyebrow'))
@@ -31,7 +33,7 @@ class Settings(Gtk.Dialog):
         symbols = ('network-wireless-symbolic','network-workgroup-symbolic','audio-volume-high-symbolic',
                    'video-display-symbolic','utilities-system-monitor-symbolic','system-shutdown-symbolic','preferences-desktop-wallpaper-symbolic')
         for i, text in enumerate(SECTIONS):
-            tab = Gtk.Button()
+            tab = style(Gtk.Button(), 'pref-nav')
             item = Gtk.Box(spacing=px(10))
             item.add(Gtk.Image.new_from_icon_name(symbols[i], Gtk.IconSize.BUTTON))
             item.add(label(text, 'pref-tab'))
@@ -40,10 +42,10 @@ class Settings(Gtk.Dialog):
             tab.connect('clicked', lambda _, index=i: self.select(index))
             left.add(tab)
             self.tabs.append(tab)
-        left.pack_end(label('PREFERÊNCIAS DO SISTEMA', 'eyebrow'), False, False, 0)
+        left.pack_end(label('ADEGA OS  /  SISTEMA', 'pref-footnote'), False, False, 0)
         row.add(left)
         row.add(Gtk.Separator())
-        right = column()
+        right = style(column(), 'pref-main')
         right.set_spacing(px(14))
         row.pack_start(right, True, True, 0)
         heading = Gtk.Box(spacing=px(12))
@@ -57,7 +59,7 @@ class Settings(Gtk.Dialog):
         right.add(heading)
         self.scroll = Gtk.ScrolledWindow()
         self.scroll.set_policy(Gtk.PolicyType.NEVER, Gtk.PolicyType.AUTOMATIC)
-        self.content = column()
+        self.content = style(column(), 'pref-content')
         self.content.set_spacing(px(11))
         self.scroll.add(self.content)
         right.pack_start(self.scroll, True, True, 0)
@@ -85,7 +87,9 @@ class Settings(Gtk.Dialog):
         self.tabs[0].grab_focus()
 
     def request_close(self):
-        if not self.display_busy:
+        if self.picker is not None:
+            self.picker.destroy()
+        elif not self.display_busy:
             self.destroy()
 
     def key(self, widget, event):
@@ -99,7 +103,7 @@ class Settings(Gtk.Dialog):
         if event.keyval == Gdk.KEY_Down and focus == self.close_button:
             self.tabs[self.page].grab_focus()
             return True
-        if event.keyval == Gdk.KEY_Left and not isinstance(focus, (Gtk.Range, Gtk.ComboBox)):
+        if event.keyval == Gdk.KEY_Left and not isinstance(focus, Gtk.Range):
             self.tabs[self.page].grab_focus()
             return True
         if event.keyval == Gdk.KEY_Right and self.get_focus() in self.tabs:
@@ -109,6 +113,8 @@ class Settings(Gtk.Dialog):
 
     def dispose(self, *_):
         self.cancel.set()
+        if self.picker is not None:
+            self.picker.destroy()
         if self.sound_timer:
             GLib.source_remove(self.sound_timer)
             self.sound_timer = 0
@@ -123,7 +129,7 @@ class Settings(Gtk.Dialog):
             self.tv.gear.grab_focus()
 
     def select(self, page):
-        if self.awaiting:
+        if self.awaiting or self.picker is not None:
             return
         self.page, self.last = page, None
         self.network_widgets = self.sound_widgets = None
@@ -142,7 +148,7 @@ class Settings(Gtk.Dialog):
             widget.destroy()
 
     def tick(self):
-        if not self.awaiting and not self.loading and self.page in (0,1,2,3,4):
+        if self.picker is None and not self.awaiting and not self.loading and self.page in (0,1,2,3,4):
             if self.page != 2 or not (self.sound_pending or self.sound_busy):
                 self.refresh(scan=self.page == 1 and time.monotonic()-self.last_scan >= 20)
         return True
@@ -161,6 +167,8 @@ class Settings(Gtk.Dialog):
             if self.cancel.is_set() or revision != self.revision:
                 return
             self.loading = False
+            if self.picker is not None:
+                return
             if self.page == 2 and epoch != self.sound_epoch:
                 return
             if data is None:
@@ -335,12 +343,7 @@ class Settings(Gtk.Dialog):
             mute.connect('toggled',toggle)
             self.content.add(mute)
             self.content.add(label('SAÍDA DE ÁUDIO','eyebrow'))
-            output = Gtk.ComboBoxText()
-            def change(widget):
-                ident = widget.get_active_id()
-                if ident and not self.sound_sync:
-                    self.queue_sound('sink',int(ident))
-            output.connect('changed',change)
+            output = Choice(self,'Saída de áudio',changed=lambda ident:self.queue_sound('sink',int(ident)))
             self.content.add(output)
             self.content.add(label('Controlo imediato na sessão ADEGA, sem SSH.', 'hint'))
             self.sound_widgets = (value,scale,mute,output,())
@@ -356,15 +359,13 @@ class Settings(Gtk.Dialog):
             mute.set_label('Reativar som' if muted else 'Silenciar')
             signature = tuple((index,name) for index,name,_ in sinks)
             if signature != previous:
-                output.remove_all()
-                for index,name in signature:
-                    output.append(str(index),name)
+                output.set_options(signature)
                 self.sound_widgets = (value,scale,mute,output,signature)
             active = next((str(index) for index,_,used in sinks if used),None)
             if active:
                 output.set_active_id(active)
             else:
-                output.set_active(-1)
+                output.set_active_id(None)
             output.set_sensitive(bool(signature))
         finally:
             self.sound_sync = False
@@ -380,18 +381,17 @@ class Settings(Gtk.Dialog):
             return
         output = active[0]
         self.content.add(label('RESOLUÇÃO E FREQUÊNCIA', 'eyebrow'))
-        combo = Gtk.ComboBoxText()
         modes = screens[output]['modes']
-        for index,(mode,rate) in enumerate(modes):
-            combo.append(str(index),f'{mode} · {rate} Hz')
-        if screens[output]['current'] in modes:
-            combo.set_active(modes.index(screens[output]['current']))
+        active = str(modes.index(screens[output]['current'])) if screens[output]['current'] in modes else None
+        combo = Choice(self,'Resolução e frequência',
+                       [(str(i),f'{mode} · {rate} Hz') for i,(mode,rate) in enumerate(modes)],active)
         self.content.add(combo)
         def apply():
-            index = combo.get_active()
+            ident = combo.get_active_id()
+            index = int(ident) if ident is not None else -1
             if 0 <= index < len(modes) and modes[index] != screens[output]['current']:
                 self.try_display(output,*modes[index])
-        self.button('Experimentar modo',apply)
+        style(self.button('Experimentar modo',apply),'pref-primary')
         self.content.add(label('O ecrã regressa ao modo anterior após 15 segundos sem confirmação. A alteração é apenas para esta sessão.', 'hint'))
 
     def try_display(self, output, mode, rate):
@@ -417,6 +417,7 @@ class Settings(Gtk.Dialog):
             box = Gtk.MessageDialog(transient_for=self, modal=True,
                       message_type=Gtk.MessageType.QUESTION, buttons=Gtk.ButtonsType.NONE,
                       text='Manter esta imagem?')
+            style(box,'adega-picker')
             box.format_secondary_text('O modo anterior regressa automaticamente se não confirmares.')
             box.add_button('Reverter',Gtk.ResponseType.CANCEL)
             box.add_button('Manter',Gtk.ResponseType.OK)
@@ -444,16 +445,13 @@ class Settings(Gtk.Dialog):
     def appearance_page(self):
         current = self.tv.appearance
         self.content.add(label('CENÁRIO DO INÍCIO', 'eyebrow'))
-        scene = Gtk.ComboBoxText()
-        for key,name in zip(smart.SCENES,('Sala','Cinema','Música','Xadrez')):
-            scene.append(key,name)
-        scene.set_active_id(current['scene'])
+        scene = Choice(self,'Cenário do início',
+                       zip(smart.SCENES,('Sala','Cinema','Música','Xadrez')),current['scene'])
         self.content.add(scene)
         self.content.add(label('MODO AMBIENTE', 'eyebrow'))
-        ambient = Gtk.ComboBoxText()
-        for delay in smart.DELAYS:
-            ambient.append(str(delay),f'{delay} minutos' if delay else 'Desativado')
-        ambient.set_active_id(str(current['ambient']))
+        ambient = Choice(self,'Modo ambiente',
+                         [(str(delay),f'{delay} minutos' if delay else 'Desativado') for delay in smart.DELAYS],
+                         str(current['ambient']))
         self.content.add(ambient)
         reduced = Gtk.CheckButton(label='Reduzir animações')
         reduced.set_active(current['reduced'])
@@ -467,7 +465,7 @@ class Settings(Gtk.Dialog):
                 self.feedback.set_text('Preferências guardadas.')
             except OSError:
                 self.feedback.set_text('Não foi possível guardar as preferências.')
-        self.button('Aplicar preferências',apply)
+        style(self.button('Aplicar preferências',apply),'pref-primary')
 
     def system_page(self, cpu, used, total, free, temp, services):
         old = self.previous_cpu
