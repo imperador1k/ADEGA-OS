@@ -6,6 +6,7 @@ from . import system, smart_controls as smart, display_trial
 from .approval import request_host
 from .widgets import column, label, style
 from .picker import Choice, style_popup
+from . import web_connect
 
 SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização')
 
@@ -160,7 +161,7 @@ class Settings(Gtk.Dialog):
         if scan:
             self.last_scan = time.monotonic()
         epoch = self.sound_epoch
-        probe = (system.connect, lambda: smart.wifi(scan), smart.audio,
+        probe = (web_connect.connect, lambda: smart.wifi(scan), smart.audio,
                  lambda: (display_trial.query(),), system.metrics, lambda: (), lambda: ())[self.page]
 
         def finish(data):
@@ -233,27 +234,47 @@ class Settings(Gtk.Dialog):
         self.row('Core · Ponte · TLS', 'Operacionais' if ready else 'Sem confirmação')
         self.row('Descoberta local', 'Publicador ativo' if published else 'Sem confirmação')
 
-    def connect_page(self, ip, ready, published, png):
-        box = Gtk.Box(spacing=self.px(24))
-        self.content.add(box)
-        if png:
-            loader = GdkPixbuf.PixbufLoader.new_with_type('png')
-            loader.write(png)
-            loader.close()
-            size = self.px(218)
-            code = loader.get_pixbuf().scale_simple(size,size,GdkPixbuf.InterpType.NEAREST)
-            box.add(Gtk.Image.new_from_pixbuf(code))
-        copy = column()
-        copy.set_valign(Gtk.Align.CENTER)
-        copy.set_spacing(self.px(12))
-        copy.add(label('LIGAR O TELEMÓVEL', 'eyebrow'))
-        for step in (('Liga-te à mesma rede.', 'Abre o ADEGA Remote.', 'Escolhe “Ler QR Code”.') if png else
-                     ('QR indisponível.', 'Confirma a rede do Acer.')):
-            copy.add(label(step, 'deck'))
-        box.add(copy)
+    def connect_page(self, ip, ready, published, png, web_status='Por validar', ios=b''):
+        cards = Gtk.Box(spacing=self.px(18))
+        self.content.add(cards)
+
+        def platform(title, code, instructions):
+            card = style(column(), 'pref-row')
+            card.set_spacing(self.px(8))
+            card.add(label(title,'eyebrow'))
+            if code:
+                loader = GdkPixbuf.PixbufLoader.new_with_type('png')
+                loader.write(code)
+                loader.close()
+                size = self.px(176)
+                pix = loader.get_pixbuf()
+                # Integer scaling preserves the QR modules and quiet zone.
+                factor = max(1,size//pix.get_width())
+                if pix.get_width()>size:
+                    pix = pix.scale_simple(size,size,GdkPixbuf.InterpType.NEAREST)
+                elif factor>1:
+                    pix = pix.scale_simple(pix.get_width()*factor,pix.get_height()*factor,GdkPixbuf.InterpType.NEAREST)
+                card.add(Gtk.Image.new_from_pixbuf(pix))
+            else:
+                placeholder = label('QR indisponível','hint')
+                placeholder.set_size_request(-1,self.px(176))
+                placeholder.set_xalign(.5)
+                card.add(placeholder)
+            for text in instructions:
+                detail = label(text,'hint')
+                detail.set_line_wrap(True)
+                detail.set_max_width_chars(24)
+                card.add(detail)
+            cards.pack_start(card,True,True,0)
+
+        platform('ANDROID',png,('Abre ADEGA Remote.','Escolhe Ler QR Code.'))
+        platform('IPHONE / IPAD',ios,('Lê com a Câmara.','Safari → Partilhar → Adicionar ao ecrã principal.'))
         self.row('Endereço IP', ip or 'Sem ligação')
-        self.services(ready, published)
-        self.content.add(label('A ligação continua a exigir autorização.', 'hint'))
+        self.services(ready,published)
+        self.row('Comando web',web_status)
+        info = label('Na mesma rede Wi-Fi. O anfitrião continua a autorizar a entrada.','hint')
+        info.set_line_wrap(True)
+        self.content.add(info)
 
     def network_page(self, ip, devices, points, saved, radio):
         if self.network_widgets is None:
