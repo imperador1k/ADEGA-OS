@@ -78,3 +78,25 @@ class Deployment(unittest.TestCase):
         with patch.object(os, 'replace', fail_second), self.assertRaises(OSError):
             self.install()
         self.original()
+
+class AfterHoursRollout(unittest.TestCase):
+    def test_guard_and_rollback(self):
+        from scripts import after_hours as ah
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            (root/'adega_ui').mkdir()
+            (root/'adega_ui/catalog.py').write_bytes(Path('adega_ui/catalog.py').read_bytes())
+            with patch.object(ah,'BASE',{k:ah.D['digest'](b'old') for k in ah.BASE}):
+                for k in ah.BASE:
+                    (root/k).write_bytes(b'old')
+                for action in ('check','install','verify'):
+                    ah.apply(root,action,os.getuid())
+                path=root/ah.NEW[0]
+                expected=path.read_bytes()
+                path.write_bytes(b'changed')
+                with self.assertRaises(ValueError):
+                    ah.apply(root,'rollback',os.getuid())
+                path.write_bytes(expected)
+                ah.apply(root,'rollback',os.getuid())
+                self.assertFalse(path.exists())
+                self.assertTrue(all((root/k).read_bytes()==b'old' for k in ah.BASE))

@@ -20,7 +20,10 @@ from session import supervise
 
 class Catalogue(unittest.TestCase):
     def test_exact_baseline_arguments(self):
-        actual = json.dumps({key: value[-1] for key, value in APPS.items()}, sort_keys=True)
+        extra = set(PAGES['Party'][-1] + PAGES['Cards'][-1])
+        actual = json.dumps({key: value[-1] for key, value in APPS.items() if key not in extra}, sort_keys=True)
+        complete = json.dumps({key: value[-1] for key, value in APPS.items()}, sort_keys=True)
+        self.assertEqual(hashlib.sha256(complete.encode()).hexdigest(), '1357ee4954f6c79e2cfc12cdbef8278b99e9ecc71cf27233fda486116078d9f9')
         self.assertEqual(hashlib.sha256(actual.encode()).hexdigest(), 'afa8e8047470f54d3feda6002ac16205b8dab6e885ee9876e65fda470c146087')
         self.assertEqual({key for page in PAGES.values() for key in page[-1]}, APPS.keys())
 

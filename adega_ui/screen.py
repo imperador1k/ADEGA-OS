@@ -6,6 +6,7 @@ import time
 from gi.repository import Gdk, GLib, Gtk
 
 from .ambient import Ambient
+from .afterhours import CARD, open_tv
 from .settings import show_settings
 from . import smart_controls as smart
 from .catalog import APPS, PAGES, clock_text
@@ -98,15 +99,18 @@ class Screen:
         self.layout.add(self.grid)
         for page, data in PAGES.items():
             shelf = Gtk.Grid(column_homogeneous=True, row_homogeneous=True)
-            keys = data[-1]
+            keys = (('afterhours',) if page=='Gaming' else ()) + data[-1]
             cols = 4 if len(keys) == 8 else 3 if len(keys) in (3, 6) else 4
             self.shelves[page] = shelf
             self.cards[page] = []
             for index, key in enumerate(keys):
-                app = APPS[key]
+                app = CARD if key=='afterhours' else APPS[key]
                 button = tile(key, app, len(keys) <= 4)
                 button.app_key = key
-                button.connect('clicked', self.launch, app[0], app[-1])
+                if key=='afterhours':
+                    button.connect('clicked',lambda _:open_tv(self))
+                else:
+                    button.connect('clicked', self.launch, app[0], app[-1])
                 button.add_events(Gdk.EventMask.POINTER_MOTION_MASK)
                 button.connect('motion-notify-event', self.hover_card)
                 shelf.attach(button, index % cols, index // cols, 1, 1)
@@ -169,7 +173,7 @@ class Screen:
             shelf.set_column_spacing(px(18))
             shelf.set_row_spacing(px(18))
             for card in self.cards[page]:
-                art, _, _, colour = APPS[card.app_key][2:-1]
+                art, _, _, colour = APPS.get(card.app_key,CARD)[2:-1]
                 width = 94 if len(self.cards[page]) > 4 else 135
                 set_image(card.picture, art, px(width), colour)
 
@@ -261,7 +265,7 @@ class Screen:
             for card in cards:
                 key = card.app_key
                 available = found.get(key, True)
-                text = APPS[key][1] if available else 'Indisponível'
+                text = APPS.get(key,CARD)[1] if available else 'Indisponível'
                 card.detail.set_text(text)
                 style(card.detail, 'missing', not available)
                 card.get_accessible().set_description(text)

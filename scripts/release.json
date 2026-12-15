@@ -1,5 +1,6 @@
 {
   "adega_ui/__init__.py": "50e3ce5fc1f901165410b8726df78d74eb4a50e384f5fcbf36e89ac9fe3acb9b",
+  "adega_ui/afterhours.py": "057db1d5c7407827730d3480d5f7d89ed997f84d69ec1d0533b9b03e683d6db2",
   "adega_ui/ambient.py": "b1832d3763a99c12326315a833692407f1d9d25eaf089d3ee6cca3552f1bcf50",
   "adega_ui/approval.py": "d9f783992833fe7ff93abda82049b6ae679ad502e833246b5621c67bf35eda4f",
   "adega_ui/assets/arch.svg": "94cb48acb108933f84837249a9b90a5fceb79d9d14a1e099fe22ce4d58a52717",
@@ -25,17 +26,17 @@
   "adega_ui/assets/type/Cormorant-LICENSE.txt": "732f37009943e7f4378cf37113c9bcc4716af002a8583511aa91ed5d37683e73",
   "adega_ui/assets/type/Manrope-LICENSE.txt": "638bcd49dc65d44e9b7c427147ace7929dce7f1b51ea36c841c00c1fd500df21",
   "adega_ui/catalog.py": "93ed12d8a594fae5cc9f0b2e4ddff855258930ec071aa742826f03b10bba1c13",
+  "adega_ui/display_trial.py": "5be32d949a5418d29dd65d97bc2ed9bb6657f11da0488d64e91538390e356eda",
   "adega_ui/navigation.py": "0484e413cd3d500eacfcbb220b038a883a175bf151da113e8280e8316c009787",
-  "adega_ui/screen.py": "ff799925144109d04cf7088e2209a0cd5db6c9fb46f23747209dd85a502687ee",
+  "adega_ui/picker.py": "d12ba108cca311a27012775676c48aab3d9938a5340e36545b3bd35187cbe0b2",
+  "adega_ui/screen.py": "e25af742483d5d9ba00213801837362830975e5301d286cb079ad3684edc6cf0",
   "adega_ui/settings.py": "78c50a4ca0c2b727ffbb476e9f321ed118e519709b22d5942695ace791f4075e",
+  "adega_ui/smart_controls.py": "29857dec88996c22cf479583509e723c6de1bff4b538b4bab4035a5412ea845f",
   "adega_ui/system.py": "4b0e8fc66610345309c3fb65788f9c0c3bbfdb948a1c488715fea37755a94f84",
-  "adega_ui/theme.css": "c86ea041834de1974f350c5a9376d68f61748c129b698128c9f49e3b1616adab",
+  "adega_ui/theme.css": "b7a191e45ee9b4924fe184a91e495590f60cbc493ac253c19263ef02f18a2673",
   "adega_ui/theme.py": "f8b3eeff3016957495eef4cdef4b63a6c298da980f994c4d163608fe9e1aebda",
+  "adega_ui/web_connect.py": "7076c89cda2bdfea5f5b9cabedcf258f91c4026d6f4943ada5f4f054f9c11b7c",
   "adega_ui/widgets.py": "a364b84b2906fcc1497f83e43da2085ec3ca94d26670810222b9a4b640400e8e",
   "kiosk_remote.py": "71316336a4e6c5a67f2e95f98a78aeb17aab0ca8366cbef396cec5f82b8150bd",
-  "launcher.py": "29412815d8279e80410b18be2727d85c9b2a7bde93534b15eae0601a4e933348",
-  "adega_ui/smart_controls.py": "29857dec88996c22cf479583509e723c6de1bff4b538b4bab4035a5412ea845f",
-  "adega_ui/display_trial.py": "5be32d949a5418d29dd65d97bc2ed9bb6657f11da0488d64e91538390e356eda",
-  "adega_ui/picker.py": "d12ba108cca311a27012775676c48aab3d9938a5340e36545b3bd35187cbe0b2",
-  "adega_ui/web_connect.py": "7076c89cda2bdfea5f5b9cabedcf258f91c4026d6f4943ada5f4f054f9c11b7c"
+  "launcher.py": "29412815d8279e80410b18be2727d85c9b2a7bde93534b15eae0601a4e933348"
 }

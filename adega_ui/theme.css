@@ -159,3 +159,14 @@ window.adega-picker, window.adega-picker.background {
 #adega-popup button.picker-option.chosen label { color: #e8c88c; }
 #adega-popup .picker-title { color: #f3e9d7; }
 #adega-popup scrollbar trough { background-color: #211710; }
+button.tile.afterhours { background-image: linear-gradient(125deg,#412413,#905e32); }
+.night { background-image: linear-gradient(110deg,rgba(23,13,9,.94),rgba(40,22,10,.60)); padding: 38u 76u; }
+.night scrolledwindow, .night viewport { background: transparent; }
+.night .question { color: @paper; font-family: "Adega Serif",serif; font-size: 58u; }
+.night .option,.night .podium { padding: 20u; background-color: alpha(@walnut,.91); border: 1px solid @brass; border-radius: 15u; font-size: 25u; color: @paper; }
+.night .podium { color: @gold; }
+.night .player { font-size: 19u; padding: 6u; color: @paper; }
+.night progressbar trough { background: @walnut; min-height: 7u; border: 0; }
+.night progressbar progress { background: @gold; min-height: 7u; border: 0; }
+.night .marker { background: @walnut; color: @paper; border: 1px solid @brass; border-radius: 50%; font-weight: bold; }
+.night .marker.winner { background: @gold; color: @deep; }

@@ -278,3 +278,41 @@ class SettingsTest(unittest.TestCase):
             self.assertFalse(hasattr(w,'desktop'))
             dialog.close_button.clicked()
             self.assertIsNone(w.modal)
+
+@unittest.skipUnless(ISOLATED, 'requires scripts/test-x11.sh')
+class AfterHoursTest(unittest.TestCase):
+    wait = ScreenTest.wait
+    setUp = ScreenTest.setUp
+
+    def test_game(self):
+        import json
+        from adega_ui import afterhours as ah
+        w=self.w
+        w.show_page('Gaming')
+        self.assertEqual(len(w.tiles),4)
+        self.assertEqual(w.tiles[0].app_key,'afterhours')
+        path=os.environ.get('AFTER_FIXTURE')
+        scenes=json.loads(Path(path).read_text()) if path else [
+            dict(phase='lobby',pin='123456',rounds=3,title='Quiz',players=[]),
+            dict(phase='answer',options=['Lisboa','Porto'],prompt='Uma cidade?',title='Quiz',round=1,rounds=3),
+            dict(phase='podium',ranking=[],title='Quiz',round=1,rounds=3)]
+        index=0
+        def read():
+            state=scenes[index]
+            return state,ah.qr(state.get('pin'))
+        with patch.object(ah,'read_screen',read),patch.object(ah,'chime'),patch.object(
+                ah.system,'QR',os.getenv('QR_BINARY',ah.system.QR)):
+            w.tiles[0].clicked()
+            view=w.modal
+            for index,scene in enumerate(scenes):
+                view.refresh()
+                self.wait(lambda:view.last and view.last[0]==scene['phase'])
+                self.assertEqual(view.get_size(),w.get_size())
+                if path:
+                    end=time.monotonic()+.55
+                    self.wait(lambda:time.monotonic()>end)
+                    root=Gdk.get_default_root_window()
+                    Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height()).savev(
+                        str(Path(path).parent/'preview'/(scene['phase']+'.png')),'png',[],[])
+            view.destroy()
+            self.assertIsNone(w.modal)
