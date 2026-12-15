@@ -25,6 +25,16 @@ APPS = {
     'vlc': ('VLC', 'Ficheiros locais', 'cone', '#39251a', '#624028', '#edb880', ['vlc']),
     'antena': ('Antena 1', 'Rádio em direto', 'antenna', '#192831', '#345768', '#9ad9ef', web('https://www.rtp.pt/play/direto/antena1')),
     'kodi_music': ('Kodi', 'Biblioteca de música', 'record', '#192831', '#345768', '#9ad9ef', ['kodi']),
+    'iron_thumbs': ("Iron Thumbs", "Minijogos com telemóveis", "gamepad", "#493323", "#795034", "#f4ce98", web("https://ironthumbs.com/")),
+    'gartic_tv': ("Gartic TV", "Desenhos na televisão", "video", "#263b31", "#426c51", "#b1dfbe", web("https://gartic.tv/")),
+    'gartic_phone': ("Gartic Phone", "Desenhos e mensagens", "joystick", "#292c46", "#484d79", "#c9caff", web("https://garticphone.com/pt")),
+    'poyo': ("Poyo", "Jogos de grupo", "gamepad", "#392b32", "#69445a", "#f2b8d5", web("https://poyo.tv/")),
+    'party_jam': ("Party Jam", "Quizzes e desafios", "radio", "#493323", "#795034", "#f4ce98", web("https://partyjam.tv/en")),
+    'joto_party': ("JoTo Party", "Jogos de festa", "arcade", "#263b31", "#426c51", "#b1dfbe", web("https://joto.games/party")),
+    'playing_cards': ("PlayingCards.io", "Mesa virtual", "gamepad", "#292c46", "#484d79", "#c9caff", web("https://playingcards.io/")),
+    'codenames': ("Codenames", "Palavras em equipa", "arcade", "#392b32", "#69445a", "#f2b8d5", web("https://codenames.game/")),
+    'roomful_bingo': ("Roomful Bingo", "Bingo em família", "radio", "#493323", "#795034", "#f4ce98", web("https://roomfulgames.com/bingo/")),
+    'roomful_cards': ("Roomful Cards", "Cartas com amigos", "joystick", "#263b31", "#426c51", "#b1dfbe", web("https://roomfulgames.com/cards/")),
 }
 
 # Stable page key, menu text, image, eyebrow, two-part headline, deck, shelf, IDs.
@@ -37,6 +47,10 @@ PAGES = {
               ('spotify', 'radio', 'antena', 'kodi_music')),
     'Gaming': ('Jogar', 'xadrez', 'TEMPO DE JOGAR', 'É a tua ', 'vez.', 'Do primeiro comando à última partida.', 'Escolhe a plataforma',
                ('steam', 'lutris', 'retroarch')),
+    'Party': ('Festa', 'xadrez', 'JOGOS EM GRUPO', 'A festa ', 'começa.', 'Abre um jogo e junta os telemóveis.', 'Jogos de festa',
+              ('iron_thumbs', 'gartic_tv', 'gartic_phone', 'poyo', 'party_jam', 'joto_party')),
+    'Cards': ('Cartas', 'xadrez', 'À VOLTA DA MESA', 'A tua ', 'jogada.', 'Cartas, palavras e bingo em companhia.', 'Cartas e tabuleiro',
+              ('playing_cards', 'codenames', 'roomful_bingo', 'roomful_cards')),
 }
 DAYS = ('Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo')
 MONTHS = 'jan fev mar abr mai jun jul ago set out nov dez'.split()

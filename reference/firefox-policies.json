@@ -9,7 +9,17 @@
         "https://*.rtp.pt/*",
         "https://www.radio-browser.info/*",
         "https://opto.sic.pt/*",
-        "https://tviplayer.iol.pt/*"
+        "https://tviplayer.iol.pt/*",
+        "https://ironthumbs.com/*",
+        "https://gartic.tv/*",
+        "https://garticphone.com/*",
+        "https://poyo.tv/*",
+        "https://partyjam.tv/*",
+        "https://joto.games/*",
+        "https://playingcards.io/*",
+        "https://codenames.game/*",
+        "https://roomfulgames.com/*",
+        "https://party.joto.games/*"
       ]
     },
     "DisableDeveloperTools": true,

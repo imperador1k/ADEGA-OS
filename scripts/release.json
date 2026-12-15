@@ -24,7 +24,7 @@
   "adega_ui/assets/type/AdegaSerif-Regular.ttf": "fb2d58baf5f02011097863f0f4b19f684c1294916b26af3f9ecec2bd88a25baf",
   "adega_ui/assets/type/Cormorant-LICENSE.txt": "732f37009943e7f4378cf37113c9bcc4716af002a8583511aa91ed5d37683e73",
   "adega_ui/assets/type/Manrope-LICENSE.txt": "638bcd49dc65d44e9b7c427147ace7929dce7f1b51ea36c841c00c1fd500df21",
-  "adega_ui/catalog.py": "dac2962db2d3e520c50c6d82ea730e502a4987058b63cb3d00abfdc76d17ed82",
+  "adega_ui/catalog.py": "93ed12d8a594fae5cc9f0b2e4ddff855258930ec071aa742826f03b10bba1c13",
   "adega_ui/navigation.py": "0484e413cd3d500eacfcbb220b038a883a175bf151da113e8280e8316c009787",
   "adega_ui/screen.py": "4cd8fedcdca710416fd72097bcf068026f235261cfcae05f79b4f25d702a45a5",
   "adega_ui/settings.py": "9050c43ac99c937037f6551d374bcfae32d0291cc674eacb5fa87ab79e661e10",
