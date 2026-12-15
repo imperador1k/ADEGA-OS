@@ -19,3 +19,5 @@ Execução GTK real em Xvfb a 1920 × 1080. Estados de teste do motor com partic
 ## Validação
 
 45 testes passaram por resolução a 1280 × 720, 1366 × 768 e 1920 × 1080. O teste herdado de catálogo ainda comparava os jogos web já existentes com o conjunto anterior à sua introdução. Mantém-se o hash dos comandos originais e verifica-se também o conjunto completo da base iOS. O instalador verifica o catálogo e os hashes de screen.py e theme.css antes da troca. O ensaio de reversão numa árvore temporária incluiu a recusa de ficheiros alterados.
+
+A verificação incremental inclui também system.py, widgets.py e web_connect.py. Uma instalação sem o suporte iOS esperado fica bloqueada antes da troca. O teste adicional em tests/test_after_install.py passou isoladamente e a sequência check, install, verify, rollback e check passou numa cópia da base d507f62.

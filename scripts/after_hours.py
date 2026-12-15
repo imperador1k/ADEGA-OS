@@ -25,9 +25,12 @@ def apply(root, action, owner=0):
     target = {key:files[key] for key in (*BASE,*NEW)}
     protected(root,True,owner)
     protected(root/'adega_ui',True,owner)
-    # Refuse unexpected installed catalogue, even though we never replace it.
+    # Require the actual iOS bridge and UI imports. A missing module would
+    # prevent the whole launcher starting. Never block recovery on these files.
+    if action != 'rollback':
+        dependencies = ('catalog.py', 'system.py', 'widgets.py', 'web_connect.py')
+        verify(root, {k: files[k] for k in ('adega_ui/'+name for name in dependencies)}, owner)
     if action in ('check','install'):
-        verify(root,{'adega_ui/catalog.py':files['adega_ui/catalog.py']},owner)
         verify(root,BASE,owner)
         require(not os.path.lexists(backup),'Já existe uma cópia After Hours.')
         for key in NEW:
