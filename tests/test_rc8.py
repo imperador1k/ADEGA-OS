@@ -44,3 +44,12 @@ class Seat(unittest.TestCase):
             run('install')
             run('rollback')
             run('check')
+
+    def test_journal(self):
+        import runpy
+        from pathlib import Path
+        render=runpy.run_path(str(Path(__file__).resolve().parents[1]/'scripts/rc8_report.py'))['render']
+        safe=render('adega-kiosk-core','{"__REALTIME_TIMESTAMP":"123456789","PRIORITY":"3","MESSAGE":"private"}')
+        self.assertIn('SYS-3',safe)
+        self.assertNotIn('private',safe)
+        self.assertIsNone(render('adega-discovery','not-json'))
