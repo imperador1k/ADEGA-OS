@@ -170,3 +170,20 @@ button.tile.afterhours { background-image: linear-gradient(125deg,#412413,#905e3
 .night progressbar progress { background: @gold; min-height: 7u; border: 0; }
 .night .marker { background: @walnut; color: @paper; border: 1px solid @brass; border-radius: 50%; font-weight: bold; }
 .night .marker.winner { background: @gold; color: @deep; }
+
+/* System readouts use the same scaled units as the clock. */
+.readout { color: @brass; }
+.reading { color: @paper; font-weight: bold; font-size: 15u; }
+.date { font-size: 14u; color: @sand; }
+.low-power { background-color: @walnut; border: 1px solid @brass; padding: 12u 22u; border-radius: 12u; }
+.preferences .power-level { font-family: "Adega Serif", Serif; font-size: 50u; color: @gold; }
+.preferences .charge trough { background-color: #493426; min-height: 10u; border-radius: 6u; }
+.preferences .charge progress { background-color: @brass; min-height: 10u; border-radius: 6u; }
+.preferences .network-name { color: @gold; font-size: 24u; font-weight: bold; }
+.preferences switch { background-color: @walnut; border: 1px solid @brass; border-radius: 18u; }
+.preferences switch:checked { background-color: #926b40; }
+.preferences switch slider { background-image: none; background-color: @paper; border-radius: 16u; min-width: 24u; min-height: 24u; }
+.preferences switch:focus { border: 2px solid @gold; }
+.preferences .fact { border-bottom: 1px solid #513929; padding: 4u 0 7u; }
+.preferences .fact-title { color: @sand; font-size: 15u; }
+.preferences .fact .pref-value { font-size: 18u; }

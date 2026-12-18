@@ -8,6 +8,7 @@ from gi.repository import Gdk, GLib, Gtk
 from .ambient import Ambient
 from .afterhours import CARD, open_tv
 from .settings import show_settings
+from .status_bar import StatusBar
 from . import smart_controls as smart
 from .catalog import APPS, PAGES, clock_text
 from .navigation import neighbour
@@ -69,8 +70,14 @@ class Screen:
         self.clockbox = Gtk.Box(valign=Gtk.Align.CENTER)
         self.date = label('', 'date')
         self.clock = label('', 'time')
-        self.clockbox.add(self.date)
-        self.clockbox.add(self.clock)
+        self.indicators = StatusBar(self)
+        self.clockbox.add(self.indicators)
+        stamp = column()
+        stamp.add(self.clock)
+        stamp.add(self.date)
+        self.clock.set_xalign(1)
+        self.date.set_xalign(1)
+        self.clockbox.add(stamp)
         self.gear = style(Gtk.Button(), 'gear')
         self.cog = Gtk.Image()
         self.gear.add(self.cog)
@@ -159,9 +166,10 @@ class Screen:
         self.layout.set_margin_top(px(29))
         self.layout.set_margin_bottom(px(26))
         set_image(self.cog, 'settings', px(25), GOLD)
-        self.clockbox.set_spacing(px(18))
+        self.indicators.resize()
+        self.clockbox.set_spacing(px(12))
         self.brand.set_spacing(px(11))
-        self.nav.set_spacing(px(8))
+        self.nav.set_spacing(px(3))
         self.rule.set_size_request(px(42), px(2))
         self.eyebrow.set_margin_start(px(14))
         self.section.set_margin_bottom(px(16))
@@ -189,6 +197,7 @@ class Screen:
             self.ambient = Ambient(self,delay*60)
 
     def tick(self):
+        self.indicators.refresh()
         now = datetime.now()
         greeting, time, date = clock_text(now)
         if self.ambient and self.appearance['ambient']:

@@ -6,7 +6,7 @@ from . import system, smart_controls as smart, display_trial
 from .approval import request_host
 from .widgets import column, label, style
 from .picker import Choice, style_popup
-from . import web_connect
+from . import telemetry
 
 SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização')
 
@@ -81,7 +81,8 @@ class Settings(Gtk.Dialog):
         self.sound_pending = {}
         self.sound_busy = self.sound_sync = False
         self.sound_timer = self.sound_epoch = 0
-        self.last_scan = 0
+        self.last_scan = self.last_read = 0
+        self.sync_radio = False
         self.timer = GLib.timeout_add_seconds(3, self.tick)
         self.select(0)
         self.show_all()
@@ -98,6 +99,11 @@ class Settings(Gtk.Dialog):
             self.request_close()
             return True
         focus = self.get_focus()
+        up,down=Gdk.KEY_Up,Gdk.KEY_Down
+        if event.keyval in (Gdk.KEY_Page_Down,Gdk.KEY_Page_Up) or (focus==self.scroll and event.keyval in (up,down)):
+            pos=self.scroll.get_vadjustment()
+            pos.set_value(pos.get_value()+pos.get_page_size()*.72*(1 if event.keyval in (down,Gdk.KEY_Page_Down) else -1))
+            return True
         if event.keyval == Gdk.KEY_Up and focus == self.tabs[0]:
             self.close_button.grab_focus()
             return True
@@ -108,7 +114,9 @@ class Settings(Gtk.Dialog):
             self.tabs[self.page].grab_focus()
             return True
         if event.keyval == Gdk.KEY_Right and self.get_focus() in self.tabs:
-            self.content.child_focus(Gtk.DirectionType.TAB_FORWARD)
+            if not self.content.child_focus(Gtk.DirectionType.TAB_FORWARD):
+                self.scroll.set_can_focus(True)
+                self.scroll.grab_focus()
             return True
         return False
 
@@ -133,8 +141,9 @@ class Settings(Gtk.Dialog):
         if self.awaiting or self.picker is not None:
             return
         self.page, self.last = page, None
-        self.network_widgets = self.sound_widgets = None
+        self.network_widgets = self.sound_widgets = self.power_widgets = None
         self.title.set_text(SECTIONS[page])
+        self.tabs[page].grab_focus()
         for i, button in enumerate(self.tabs):
             style(button, 'chosen', i == page)
         self.feedback.set_text(' ')
@@ -149,20 +158,23 @@ class Settings(Gtk.Dialog):
             widget.destroy()
 
     def tick(self):
-        if self.picker is None and not self.awaiting and not self.loading and self.page in (0,1,2,3,4):
+        if self.picker is None and not self.awaiting and not self.loading and self.page in (0,1,2,3,4,5):
+            if time.monotonic()-self.last_read < (10,8,2,5,3,14)[self.page]:
+                return True
             if self.page != 2 or not (self.sound_pending or self.sound_busy):
                 self.refresh(scan=self.page == 1 and time.monotonic()-self.last_scan >= 20)
         return True
 
     def refresh(self, scan=False):
+        self.last_read = time.monotonic()
         self.revision += 1
         revision = self.revision
         self.loading = True
         if scan:
             self.last_scan = time.monotonic()
         epoch = self.sound_epoch
-        probe = (web_connect.connect, lambda: smart.wifi(scan), smart.audio,
-                 lambda: (display_trial.query(),), system.metrics, lambda: (), lambda: ())[self.page]
+        probe = (telemetry.diagnostics, lambda: telemetry.network(scan), smart.audio,
+                 lambda: (display_trial.query(),), system.metrics, lambda: (telemetry.battery(),), lambda: ())[self.page]
 
         def finish(data):
             if self.cancel.is_set() or revision != self.revision:
@@ -173,13 +185,13 @@ class Settings(Gtk.Dialog):
             if self.page == 2 and epoch != self.sound_epoch:
                 return
             if data is None:
-                self.network_widgets = self.sound_widgets = None
+                self.network_widgets = self.sound_widgets = self.power_widgets = None
                 self.clear()
                 self.content.add(label('Não foi possível consultar o sistema.', 'hint'))
                 self.last = None
             elif data != self.last:
                 self.last = data
-                if not ((self.page == 1 and self.network_widgets) or (self.page == 2 and self.sound_widgets)):
+                if not ((self.page == 1 and self.network_widgets) or (self.page == 2 and self.sound_widgets) or (self.page == 5 and self.power_widgets)):
                     self.clear()
                 (self.connect_page, self.network_page, self.sound_page, self.picture_page,
                  self.system_page, self.power_page, self.appearance_page)[self.page](*data)
@@ -195,6 +207,23 @@ class Settings(Gtk.Dialog):
         row.pack_end(detail, False, False, 0)
         self.content.add(row)
         return detail
+
+    def facts(self,titles,values=()):
+        grid=Gtk.Grid(column_homogeneous=True,column_spacing=self.px(18),row_spacing=self.px(7))
+        self.content.add(grid)
+        items=[]
+        for i,title in enumerate(titles):
+            pair=style(column(),'fact')
+            pair.add(label(title,'fact-title'))
+            text=label(values[i] if values else '','pref-value')
+            text.set_ellipsize(3)
+            text.set_max_width_chars(32)
+            if values:
+                text.set_tooltip_text(values[i])
+            pair.add(text)
+            grid.attach(pair,i%2,i//2,1,1)
+            items.append(text)
+        return items
 
     def button(self, text, callback):
         button = Gtk.Button(label=text)
@@ -221,6 +250,7 @@ class Settings(Gtk.Dialog):
             if not self.cancel.is_set():
                 self.awaiting = False
                 self.content.set_sensitive(True)
+                self.tv.indicators.changed()
                 if done and request == 'maintenance':
                     self.destroy()
                     self.tv.maintenance_requested = True
@@ -234,7 +264,7 @@ class Settings(Gtk.Dialog):
         self.row('Core · Ponte · TLS', 'Operacionais' if ready else 'Sem confirmação')
         self.row('Descoberta local', 'Publicador ativo' if published else 'Sem confirmação')
 
-    def connect_page(self, ip, ready, published, png, web_status='Por validar', ios=b''):
+    def connect_page(self, ip, ready, published, png, details, ios):
         cards = Gtk.Box(spacing=self.px(18))
         self.content.add(cards)
 
@@ -246,7 +276,7 @@ class Settings(Gtk.Dialog):
                 loader = GdkPixbuf.PixbufLoader.new_with_type('png')
                 loader.write(code)
                 loader.close()
-                size = self.px(176)
+                size = self.px(148)
                 pix = loader.get_pixbuf()
                 # Integer scaling preserves the QR modules and quiet zone.
                 factor = max(1,size//pix.get_width())
@@ -257,7 +287,7 @@ class Settings(Gtk.Dialog):
                 card.add(Gtk.Image.new_from_pixbuf(pix))
             else:
                 placeholder = label('QR indisponível','hint')
-                placeholder.set_size_request(-1,self.px(176))
+                placeholder.set_size_request(-1,self.px(148))
                 placeholder.set_xalign(.5)
                 card.add(placeholder)
             for text in instructions:
@@ -267,36 +297,110 @@ class Settings(Gtk.Dialog):
                 card.add(detail)
             cards.pack_start(card,True,True,0)
 
-        platform('ANDROID',png,('Abre ADEGA Remote.','Escolhe Ler QR Code.'))
-        platform('IPHONE / IPAD',ios,('Lê com a Câmara.','Safari → Partilhar → Adicionar ao ecrã principal.'))
-        self.row('Endereço IP', ip or 'Sem ligação')
-        self.services(ready,published)
-        self.row('Comando web',web_status)
-        info = label('Na mesma rede Wi-Fi. O anfitrião continua a autorizar a entrada.','hint')
-        info.set_line_wrap(True)
-        self.content.add(info)
+        platform('ANDROID',png,('Comando · pronto' if ready else 'Comando por confirmar', 'ADEGA Remote → Ler QR Code'))
+        platform('IPHONE / IPAD',ios,('Safari · pronto no Acer' if ios else 'Entrada indisponível', 'Usa a Câmara na mesma rede.'))
+        if details['dns']=='Aponta para IP público':
+            warning=label('O nome da ADEGA aponta para um IP público. O iPhone precisa do endereço privado do Acer no DNS local.','connect-message')
+            warning.set_line_wrap(True)
+            warning.set_max_width_chars(58)
+            self.content.add(warning)
+        self.facts(('IPv4 local','DNS no Acer','HTTPS privado · 9445','Certificado público',
+                    'Core e ponte','Descoberta automática','Remote Web','Party Engine'),
+                   (ip or 'Sem ligação', details['dns'],details['https'],details['cert'],
+                    details['core'],'Anúncio ativo' if published else 'Sem confirmação',
+                    details['web'],details['party']))
+        self.content.add(label('A resolução DNS no telemóvel pode ser diferente.','hint'))
 
-    def network_page(self, ip, devices, points, saved, radio):
+    def confirm_network(self,request):
+        if self.awaiting or self.picker:
+            return
+        box=Gtk.Dialog(transient_for=self,modal=True,decorated=False,destroy_with_parent=True)
+        self.picker=box
+        style_popup(box)
+        body=box.get_content_area()
+        body.set_border_width(self.px(26))
+        body.set_spacing(self.px(14))
+        body.add(label('Desligar o Wi-Fi?' if request=='radio-off' else 'Mudar a ligação?', 'shelf'))
+        note=label('O comando, o SSH e as partidas podem perder a ligação. Para recuperar sem rede, usa a consola local com Ctrl+Alt+F3.','hint')
+        note.set_line_wrap(True)
+        note.set_max_width_chars(44)
+        body.add(note)
+        cancel=box.add_button('Cancelar',Gtk.ResponseType.CANCEL)
+        box.add_button('Continuar',Gtk.ResponseType.OK)
+        def respond(_,result):
+            box.destroy()
+            if result==Gtk.ResponseType.OK and not self.cancel.is_set():
+                self.action(request)
+        box.connect('destroy',lambda *_:setattr(self,'picker',None))
+        box.connect('response',respond)
+        box.show_all()
+        cancel.grab_focus()
+
+    def network_page(self, ip, devices, points, saved, radio, meta):
         if self.network_widgets is None:
-            info = [self.row(title,'') for title in ('Endereço IP','Ethernet','Wi-Fi','Rádio Wi-Fi')]
-            scan = self.button('Atualizar redes Wi-Fi', lambda: self.refresh(True))
-            self.content.add(label('REDES DISPONÍVEIS · pesquisa automática', 'eyebrow'))
+            header=Gtk.Box(spacing=self.px(16))
+            name=label('', 'network-name')
+            name.set_max_width_chars(30)
+            name.set_ellipsize(3)
+            header.add(name)
+            switch=Gtk.Switch(valign=Gtk.Align.CENTER)
+            switch.get_accessible().set_name('Wi-Fi')
+            def toggle(widget,enabled):
+                if not self.sync_radio:
+                    if enabled:
+                        self.action('radio-on')
+                    else:
+                        self.confirm_network('radio-off')
+                    self.sync_radio=True
+                    widget.set_active(widget.get_state())
+                    self.sync_radio=False
+                return not self.sync_radio
+            switch.connect('state-set',toggle)
+            header.pack_end(switch,False,False,0)
+            header.pack_end(label('Wi-Fi','hint'),False,False,0)
+            self.content.add(header)
+            info = self.facts(('Internet','Sinal Wi-Fi','Ligação principal','IPv4','Gateway','DNS','Velocidade da ligação','Ethernet'))
+            actions=Gtk.Box(spacing=self.px(14),homogeneous=True)
+            self.content.add(actions)
+            scan=Gtk.Button(label='Procurar redes')
+            scan.connect('clicked',lambda _:self.refresh(True))
+            actions.add(scan)
+            disconnect=Gtk.Button(label='Desligar desta rede')
+            disconnect.connect('clicked',lambda _:self.confirm_network('disconnect '+self.wifi_device))
+            actions.add(disconnect)
+            disconnect.set_no_show_all(True)
+            self.content.add(label('REDES GUARDADAS','eyebrow'))
+            known=Choice(self,'Voltar a ligar',[],None,lambda uid:self.confirm_network('profile '+uid))
+            self.content.add(known)
+            self.content.add(label('REDES DISPONÍVEIS','eyebrow'))
             listing = column()
             listing.set_spacing(self.px(7))
             self.content.add(listing)
-            known = label('', 'hint')
-            known.set_line_wrap(True)
-            known.set_max_width_chars(55)
-            self.content.add(known)
-            self.content.add(label('Alterações de rede: autoriza na consola local (Ctrl+Alt+F3) ou por SSH.', 'hint'))
-            self.network_widgets = (info, scan, listing, known, {})
-        info, scan, listing, known, buttons = self.network_widgets
-        active = next((f'{name} · {signal}%' for used, _, signal, name, _ in points if used), None)
-        for widget,value in zip(info,(ip or 'Sem ligação', devices.get('ethernet','Indisponível'),
-                                      active or devices.get('wifi','Sem ligação'),radio)):
+            tip=label('O anfitrião autoriza na consola local ou por SSH. As novas ligações são temporárias.','hint')
+            tip.set_line_wrap(True)
+            tip.set_max_width_chars(52)
+            self.content.add(tip)
+            self.network_widgets = (info, scan, listing, known, {},name,switch,disconnect)
+        info, scan, listing, known, buttons,name,switch,disconnect = self.network_widgets
+        self.wifi_device=meta['wifi']
+        name.set_text(meta['title'])
+        self.sync_radio=True
+        switch.set_active(radio=='Ativo')
+        switch.set_state(radio=='Ativo')
+        self.sync_radio=False
+        switch.set_sensitive(radio in ('Ativo','Desativado'))
+        disconnect.get_child().show()
+        disconnect.set_visible(bool(self.wifi_device))
+        for widget,value in zip(info,(meta['internet'],meta['signal'],meta['route'],ip or '—',meta['gateway'],meta['dns'],meta['speed'],devices.get('ethernet','Indisponível'))):
             widget.set_text(value)
-        scan.set_sensitive(radio == 'Ativo')
-        known.set_text('Perfis guardados: ' + (', '.join(saved) or 'Nenhum visível nesta sessão'))
+            widget.set_tooltip_text(value)
+        scan.set_sensitive(radio=='Ativo')
+        known.set_options(meta['profiles'])
+        known.set_sensitive(bool(meta['profiles']) and radio=='Ativo')
+        if not meta['profiles']:
+            known.value.set_text('Nenhum perfil visível')
+        if radio!='Ativo':
+            points=[]
         visible = {mac for used,mac,_,_,_ in points if not used}
         for mac in tuple(buttons):
             if mac not in visible:
@@ -308,7 +412,7 @@ class Settings(Gtk.Dialog):
                 continue
             if mac not in buttons:
                 button = Gtk.Button()
-                button.connect('clicked',lambda _,b=mac:self.action('wifi '+b))
+                button.connect('clicked',lambda _,b=mac:self.confirm_network('wifi '+b))
                 listing.add(button)
                 buttons[mac] = button
             buttons[mac].set_label(f'{name} · {signal}% · {security}')
@@ -338,6 +442,7 @@ class Settings(Gtk.Dialog):
                     smart.change_audio(kind,pending[kind])
         def finish(ok):
             self.sound_busy = False
+            self.tv.indicators.changed()
             if not self.cancel.is_set() and self.page == 2:
                 self.feedback.set_text(' ' if ok else 'Não foi possível ajustar o áudio.')
                 self.last = None
@@ -504,13 +609,28 @@ class Settings(Gtk.Dialog):
         self.row('Temperatura',f'{temp:.0f} °C' if temp else 'Sem sensor')
         self.services(*services)
 
-    def power_page(self):
-        self.content.add(label('Autorização do anfitrião na consola local ou por SSH.', 'hint'))
-        self.button('Reiniciar o Acer', lambda: self.action('reboot'))
-        self.button('Desligar o Acer', lambda: self.action('poweroff'))
-        self.content.add(label('MANUTENÇÃO', 'eyebrow'))
-        self.content.add(label('Termina a sessão ADEGA após autorização do anfitrião.', 'hint'))
-        self.button('Terminar sessão ADEGA', self.maintenance)
+    def power_page(self,data):
+        if self.power_widgets is None:
+            title=label('', 'power-level')
+            self.content.add(title)
+            charge=style(Gtk.ProgressBar(),'charge')
+            charge.set_no_show_all(True)
+            self.content.add(charge)
+            fields=self.facts(('Estado','Corrente elétrica','Autonomia estimada',
+                                             'Capacidade de carga','Capacidade de origem','Saúde estimada'))
+            self.content.add(label('Requer autorização do anfitrião na consola local ou por SSH.', 'hint'))
+            self.button('Reiniciar o Acer', lambda: self.action('reboot'))
+            self.button('Desligar o Acer', lambda: self.action('poweroff'))
+            self.button('Terminar sessão ADEGA', self.maintenance)
+            self.power_widgets=title,charge,fields
+        title,charge,fields=self.power_widgets
+        pct=data.get('pct')
+        title.set_text(f'{pct}%' if pct is not None else 'Alimentação')
+        charge.set_visible(pct is not None)
+        charge.set_fraction((pct or 0)/100)
+        ac={True:'Ligada',False:'Desligada',None:'Sem dados'}[data['ac']]
+        for widget,value in zip(fields,[data['state'],ac]+[data.get(k,'—') for k in ('left','full','design','health')]):
+            widget.set_text(value)
 
     def maintenance(self):
         self.action('maintenance')

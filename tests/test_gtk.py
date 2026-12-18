@@ -220,6 +220,81 @@ class SettingsTest(unittest.TestCase):
     wait = ScreenTest.wait
     setUp = ScreenTest.setUp
 
+    def test_system_experience(self):
+        from adega_ui import telemetry as t
+        w=self.w
+        self.wait(lambda:not w.indicators.busy)
+        power=dict(state='A carregar',pct=76,ac=True,full='36,5 Wh',design='42,0 Wh',health='87%')
+        if os.getenv("ADEGA_PREVIEW"):
+            display = Gdk.Display.get_default()
+            display.get_default_seat().get_pointer().warp(Gdk.Screen.get_default(), 2, 2)
+        bar=(power,87,True,'enabled','42',False)
+        meta=dict(title='ADEGA · Sala',signal='87%',wifi='wlan0',profiles=[('uid','Sala')],
+                  internet='Com Internet',gateway='10.1.1.1',dns='10.1.1.1',speed='433 Mbit/s',route='Ethernet')
+        network=('10.1.1.8',{'ethernet':'eth0 · ligado'},[],('Sala',),'Ativo',meta)
+        qr=t.system.command(os.getenv('QR_BINARY',t.system.QR),'-t','PNG','-o','-','ADEGA:1:10.1.1.8',binary=True)
+        status=dict(dns='Aponta para IP público',https='Ligação privada validada',cert='Válido',
+                    web='Operacional',party='Catálogo acessível',core='Operacional')
+        def shot(name):
+            target=os.getenv('ADEGA_PREVIEW')
+            deadline=time.monotonic()+.42
+            self.wait(lambda:time.monotonic()>deadline)
+            if target:
+                root=Gdk.get_default_root_window()
+                Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height()).savev(
+                    str(Path(target)/('system-'+name+'.png')),'png',[],[])
+        with patch.object(t,'indicators',return_value=bar),patch.object(t,'battery',return_value=power),patch.object(
+                t,'diagnostics',return_value=('10.1.1.8',True,True,qr,status,b'')),patch.object(t,'network',return_value=network) as wifi:
+            w.indicators.update(bar)
+            shot('menu')
+            self.assertEqual(w.get_size(),w.dimensions)
+            self.assertLessEqual(w.header.get_preferred_width()[0],w.get_size()[0]*.90)
+            w.gear.clicked()
+            dialog=w.modal
+            self.wait(lambda:not dialog.loading)
+            shot('connect')
+            dialog.scroll.get_vadjustment().set_value(1000)
+            shot('diagnostics')
+            dialog.select(1)
+            self.wait(lambda:not dialog.loading)
+            shot('network')
+            switch=dialog.network_widgets[6]
+            with patch.object(dialog,'action') as action:
+                self.assertTrue(switch.get_active())
+                switch.set_active(False)
+                self.assertIsNotNone(dialog.picker)
+                action.assert_not_called()
+                shot('confirm')
+                dialog.picker.response(Gtk.ResponseType.CANCEL)
+                self.assertTrue(switch.get_active())
+                action.assert_not_called()
+                switch.set_active(False)
+                dialog.picker.response(Gtk.ResponseType.OK)
+                action.assert_called_once_with('radio-off')
+                wifi.return_value=(None,{},[],(),'Desativado',dict(meta,title='Wi-Fi desligado',wifi=None,
+                     profiles=[],signal='—',gateway='—',dns='—',route='—',speed='—',internet='Sem ligação'))
+                dialog.refresh()
+                self.wait(lambda:not dialog.loading)
+                self.assertFalse(switch.get_active())
+                shot('offline')
+                switch.set_active(True)
+                self.assertEqual(action.call_args.args,('radio-on',))
+            dialog.select(5)
+            self.wait(lambda:not dialog.loading)
+            self.assertEqual(dialog.power_widgets[1].get_fraction(),.76)
+            shot('energy')
+            self.assertLessEqual(dialog.get_size()[1],w.get_size()[1])
+            dialog.destroy()
+            low=(dict(power,state='Em descarga',pct=12,ac=False),None,False,'disabled','32',True)
+            w.indicators.update(low)
+            self.assertTrue(w.indicators.alert.get_visible())
+            timer=w.indicators.hide_timer
+            w.indicators.update(low)
+            self.assertEqual(timer,w.indicators.hide_timer)
+            shot('low')
+            w.indicators.update(bar)
+            self.assertFalse(w.indicators.alert.get_visible())
+
     def test_settings(self):
         from adega_ui import system
         def capture(name):
@@ -232,7 +307,7 @@ class SettingsTest(unittest.TestCase):
                     str(Path(target)/(name+'.png')),'png',[],[])
         w = self.w
         capture('menu')
-        with patch.object(system,'current_ip',return_value='10.0.0.7'), patch.object(
+        with patch('adega_ui.telemetry.secure_get',side_effect=TimeoutError), patch.object(system,'current_ip',return_value='10.0.0.7'), patch.object(
                 system,'QR',os.getenv('QR_BINARY',system.QR)):
             w.gear.clicked()
             dialog = w.modal
