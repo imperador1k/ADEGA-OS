@@ -20,52 +20,61 @@ def replace(path,data):
         os.replace(stage,path)
 
 def apply(root, action, owner=0):
-    backup = root/'.after-hours-backup'
+    base, new = BASE, NEW
+    upgrade = root/'.integration-backup'
+    if upgrade.exists() or (action in ('check','install') and (root/'adega_ui/afterhours.py').exists()):
+        files=D['manifest']()
+        base={k:files[k] for k in ('adega_ui/screen.py','adega_ui/theme.css')}
+        base['adega_ui/afterhours.py']='057db1d5c7407827730d3480d5f7d89ed997f84d69ec1d0533b9b03e683d6db2'
+        new=()
+        backup=upgrade
+    else:
+        backup=root/'.after-hours-backup'
     files = D['manifest']()
-    target = {key:files[key] for key in (*BASE,*NEW)}
+    target = {key:files[key] for key in (*base,*new)}
     protected(root,True,owner)
     protected(root/'adega_ui',True,owner)
     # Require the actual iOS bridge and UI imports. A missing module would
     # prevent the whole launcher starting. Never block recovery on these files.
     if action != 'rollback':
-        dependencies = ('catalog.py', 'system.py', 'widgets.py', 'web_connect.py')
+        dependencies = ('catalog.py', 'system.py', 'widgets.py', 'picker.py', 'web_connect.py')
         verify(root, {k: files[k] for k in ('adega_ui/'+name for name in dependencies)}, owner)
     if action in ('check','install'):
-        verify(root,BASE,owner)
+        verify(root,base,owner)
         require(not os.path.lexists(backup),'Já existe uma cópia After Hours.')
-        for key in NEW:
+        for key in new:
             require(not os.path.lexists(root/key),'Ficheiro novo já existe.')
         source = D['payload'](target)
         if action == 'check':
             return
         (backup/'adega_ui').mkdir(parents=True,mode=0o700)
-        for key in BASE:
+        for key in base:
             D['write'](backup/key,(root/key).read_bytes())
-        verify(backup,BASE,owner)
+        verify(backup,base,owner)
         try:
-            for key in (*NEW,*BASE):
+            for key in (*new,*base):
                 replace(root/key,source[key])
             verify(root,target,owner)
         except BaseException:
             apply(root,'rollback',owner)
             raise
     else:
-        verify(backup,BASE,owner)
+        verify(backup,base,owner)
         if action == 'verify':
             verify(root,target,owner)
             return
         require(action=='rollback','Operação inválida')
         for key in target:
             path=root/key
-            if key in NEW and not os.path.lexists(path):
+            if key in new and not os.path.lexists(path):
                 continue
             protected(path,False,owner)
-            require(D['digest'](path.read_bytes()) in (target[key],BASE.get(key)), 'Alteração local: '+key)
-        for key in BASE:
+            require(D['digest'](path.read_bytes()) in (target[key],base.get(key)), 'Alteração local: '+key)
+        for key in base:
             replace(root/key,(backup/key).read_bytes())
-        for key in NEW:
+        for key in new:
             (root/key).unlink(missing_ok=True)
-        verify(root,BASE,owner)
+        verify(root,base,owner)
         backup.rename(root/('.after-hours-restored-'+str(time.time_ns())))
 
 if __name__=='__main__':

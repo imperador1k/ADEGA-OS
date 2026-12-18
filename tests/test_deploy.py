@@ -86,6 +86,8 @@ class AfterHoursRollout(unittest.TestCase):
             root=Path(tmp)
             (root/'adega_ui').mkdir()
             (root/'adega_ui/catalog.py').write_bytes(Path('adega_ui/catalog.py').read_bytes())
+            for name in ('system.py','widgets.py','picker.py','web_connect.py'):
+                (root/'adega_ui'/name).write_bytes((Path('adega_ui')/name).read_bytes())
             with patch.object(ah,'BASE',{k:ah.D['digest'](b'old') for k in ah.BASE}):
                 for k in ah.BASE:
                     (root/k).write_bytes(b'old')

@@ -1,5 +1,7 @@
 """Read-only, credential-free view of the local game. No external URL arguments."""
 import array
+import threading
+from .picker import Choice
 import http.client
 import json
 import math
@@ -24,15 +26,21 @@ def qr(pin):
     return system.command(system.QR,'-t','PNG','-s','10','-m','4','-o','-',URL+'after/#'+pin,binary=True)
 
 
-def read_screen():
+def read_screen(command=None):
     ip=system.current_ip()
     if not system.endpoint(ip):
         return None
     with socket.create_connection((ip,PORT),timeout=2) as raw:
         with ssl.create_default_context().wrap_socket(raw,server_hostname=HOST) as tls:
-            tls.sendall(f'GET /api/party/screen HTTP/1.1\r\nHost: {HOST}:{PORT}\r\nConnection: close\r\n\r\n'.encode())
+            body=json.dumps(command).encode() if command else b''
+            path='POST /api/party/tv' if command else 'GET /api/party/screen'
+            headers=(f'{path} HTTP/1.1\r\nHost: {HOST}:{PORT}\r\nOrigin: https://{HOST}:{PORT}\r\n'
+                     f'Content-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n')
+            tls.sendall(headers.encode()+body)
             with http.client.HTTPResponse(tls) as response:
                 response.begin()
+                if command:
+                    return json.loads(response.read(65536)).get('message','Confirma no telemóvel em Anfitrião · Gerir sala.' if response.status==200 else 'Pedido recusado.')
                 if response.status!=200:
                     return None
                 data=json.loads(response.read(65536))
@@ -86,6 +94,10 @@ class Television(Gtk.Window):
     def __init__(self,parent):
         super().__init__(transient_for=parent,modal=True,decorated=False,title='ADEGA After Hours')
         self.tv=parent
+        self.px=parent.px
+        self.picker=None
+        self.awaiting=False
+        self.cancel=threading.Event()
         px=parent.px
         self.last=self.wheel=None
         self.dead=self.waiting=False
@@ -138,6 +150,7 @@ class Television(Gtk.Window):
 
     def close_view(self,*_):
         self.dead=True
+        self.cancel.set()
         for timer in (self.timer,self.animation):
             GLib.source_remove(timer)
         self.tv.modal=None
@@ -152,6 +165,36 @@ class Television(Gtk.Window):
             if self.wheel:
                 self.wheel.spin(0 if self.reduced else left)
         return True
+
+    def propose(self,command):
+        if self.awaiting or self.dead:
+            return
+        self.awaiting=True
+        self.note.set_text('A enviar o pedido…')
+        def done(message=None):
+            self.awaiting=False
+            if not self.dead:
+                self.note.set_text(message or 'Sem confirmação. Consulta o telemóvel.')
+        self.tv.run_job(lambda:read_screen(command),done,done)
+
+    def setup(self,page,meta):
+        grid=Gtk.Grid(column_spacing=self.px(24),row_spacing=self.px(9))
+        grid.set_halign(Gtk.Align.CENTER)
+        page.add(grid)
+        def row(n,title,items,default):
+            grid.attach(label(title,'deck'),0,n,1,1)
+            choice=Choice(self,title,items,default)
+            grid.attach(choice,1,n,1,1)
+            return choice.get_active_id
+        game=row(0,'Jogo',meta['games'].items(),'quiz')
+        rounds=row(1,'Rondas',[(x,str(x)) for x in (1,3,5,8,12)],3)
+        category=row(2,'Categoria',[(v,v) for v in ['Todas',*meta['categories']]],'Todas')
+        diff=row(3,'Dificuldade',[(v,v) for v in ('Todas','Fácil','Médio','Difícil')],'Todas')
+        team=row(4,'Modo',[('0','Individual'),('1','Equipas')],'0')
+        create=Gtk.Button(label='Criar sala')
+        create.connect('clicked',lambda _:self.propose(dict(command='create',game=game(),
+            rounds=int(rounds()),category=category(),difficulty=diff(),teams=team()=='1')))
+        grid.attach(create,0,5,2,1)
 
     def refresh(self):
         if not self.waiting:
@@ -171,9 +214,11 @@ class Television(Gtk.Window):
         data,png=payload or ({'phase':'offline'},b'')
         phase=data['phase']
         players=data.get('players',[])
-        key=(phase,data.get('room'),data.get('step'),len(players))
+        key=(phase,data.get('room'),data.get('step'),len(players),data.get('proposal'))
         if self.last==key:
             return
+        if self.picker is not None:
+            self.picker.destroy()
         self.last=key
         self.wheel=None
         self.clock.set_text('')
@@ -275,6 +320,26 @@ class Television(Gtk.Window):
                     'defence':'Defesa e acusação, têm a palavra.','spin':'A sorte vai decidir…',
                     'perform':'É a tua vez!','judge':'O anfitrião decide.','vote':'Vota em segredo no telemóvel.',
                     'discuss':'Discutam antes de votar.','write':'Escreve uma resposta anónima.'}.get(phase,'Responde no teu telemóvel.'))
+        if data.get('proposal'):
+            self.note.set_text('Confirma no telemóvel · After Hours → Anfitrião · 45 s para responder')
+        elif phase=='idle' and data.get('games'):
+            self.setup(page,data)
+            self.note.set_text('Escolhe o jogo e confirma a abertura no telemóvel.')
+        elif phase not in ('idle','offline'):
+            buttons=Gtk.Box(spacing=px(14))
+            buttons.set_halign(Gtk.Align.CENTER)
+            page.add(buttons)
+            def action(title,cmd):
+                b=Gtk.Button(label=title)
+                b.connect('clicked',lambda _:self.propose(dict(command=cmd,room=data['room'],step=data['step'])))
+                buttons.add(b)
+            if phase=='judge':
+                action('Conseguiram','accept')
+            if phase!='podium':
+                action('Começar' if phase=='lobby' else 'Avançar','next')
+            if phase not in ('lobby','result','podium'):
+                action('Saltar','skip')
+            action('Terminar','close')
         if not self.mute and phase not in ('idle','offline'):
             self.tv.run_job(lambda:chime(data.get('notes',[392,494,587,784] if phase in ('result','podium') else [494,587])),lambda _:None)
         scroll=Gtk.ScrolledWindow()

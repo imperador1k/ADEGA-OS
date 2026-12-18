@@ -293,6 +293,7 @@ class AfterHoursTest(unittest.TestCase):
         self.assertEqual(w.tiles[0].app_key,'afterhours')
         path=os.environ.get('AFTER_FIXTURE')
         scenes=json.loads(Path(path).read_text()) if path else [
+            dict(phase='idle',games={'quiz':'Quiz da Adega'},categories=['Portugal']),
             dict(phase='lobby',pin='123456',rounds=3,title='Quiz',players=[]),
             dict(phase='answer',options=['Lisboa','Porto'],prompt='Uma cidade?',title='Quiz',round=1,rounds=3),
             dict(phase='podium',ranking=[],title='Quiz',round=1,rounds=3)]

@@ -20,7 +20,7 @@ class Incremental(unittest.TestCase):
             with patch.object(ah, 'BASE', {k: ah.D['digest'](v) for k,v in base.items()}):
                 for key, data in base.items():
                     ah.D['write'](root/key, data)
-                for name in ('catalog.py', 'system.py', 'widgets.py', 'web_connect.py'):
+                for name in ('catalog.py', 'system.py', 'widgets.py', 'picker.py', 'web_connect.py'):
                     key = 'adega_ui/'+name
                     if name == 'web_connect.py':
                         with self.assertRaises((ValueError, FileNotFoundError)):
