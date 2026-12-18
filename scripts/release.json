@@ -1,6 +1,6 @@
 {
   "adega_ui/__init__.py": "50e3ce5fc1f901165410b8726df78d74eb4a50e384f5fcbf36e89ac9fe3acb9b",
-  "adega_ui/afterhours.py": "835df4385d4f6906a25e46eb1e8717f6ef9e27c6ec1ac3b50e574493468b10cb",
+  "adega_ui/afterhours.py": "4d9b002a134ddd0eb9d128ac08543a53b53bee8eb255bef62aa41d2f9d37cc95",
   "adega_ui/ambient.py": "b1832d3763a99c12326315a833692407f1d9d25eaf089d3ee6cca3552f1bcf50",
   "adega_ui/approval.py": "f6ee76285341c714a3cc86d5a81beb8ab9f94e9a02facd2cc26053d95bc40edb",
   "adega_ui/assets/arch.svg": "94cb48acb108933f84837249a9b90a5fceb79d9d14a1e099fe22ce4d58a52717",
@@ -29,7 +29,7 @@
   "adega_ui/display_trial.py": "5be32d949a5418d29dd65d97bc2ed9bb6657f11da0488d64e91538390e356eda",
   "adega_ui/navigation.py": "0484e413cd3d500eacfcbb220b038a883a175bf151da113e8280e8316c009787",
   "adega_ui/picker.py": "d12ba108cca311a27012775676c48aab3d9938a5340e36545b3bd35187cbe0b2",
-  "adega_ui/screen.py": "eb7cce92a033ec8d3d5ed0eb9e411e58a9976e7cb120a51201060fcaddb960f7",
+  "adega_ui/screen.py": "3cb203c9f8726a241afbd4498242858e8684ca82c1215be38a6dc65128eaad11",
   "adega_ui/settings.py": "77b28cf691a6b41e129aeea41bf09ae3eb4316cbe4f2b952e9c3e78728841801",
   "adega_ui/smart_controls.py": "29857dec88996c22cf479583509e723c6de1bff4b538b4bab4035a5412ea845f",
   "adega_ui/status_bar.py": "2f58774cc304a96a45a6677516b1ba859854b18f8cee21d6239fa00e204b866b",

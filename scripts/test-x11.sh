@@ -8,7 +8,7 @@ export HOME=$temp XDG_CACHE_HOME=$temp/cache XDG_CONFIG_HOME=$temp/config XDG_RU
 export GDK_BACKEND=x11 NO_AT_BRIDGE=1 PYTHONDONTWRITEBYTECODE=1
 xvfb-run -a -s "-screen 0 ${SIZE:-1366x768}x24 -nolisten tcp" dbus-run-session -- sh -ec '
   xfwm4 --compositor=off &
-  for n in 1 2 3 4 5 6 7 8 9 10; do
+  for n in $(seq 1 40); do
     wmctrl -m 2>/dev/null | grep -iq xfwm && break
     sleep .5
   done

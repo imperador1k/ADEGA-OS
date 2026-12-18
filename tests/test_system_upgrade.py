@@ -10,18 +10,24 @@ BASE = 'c285a7391f8aa51127f7378af44771224b9cd328'
 
 
 class Upgrade(unittest.TestCase):
+    def test_system_base(self):
+        self.roundtrip("02cd3fad5d30073515dfc05b25ac416c5b143732")
+
     def test_roundtrip(self):
+        self.roundtrip(BASE)
+
+    def roundtrip(self, revision):
         if not Path('.git').exists() or subprocess.call(
-                ['git','cat-file','-e',BASE], stderr=subprocess.DEVNULL):
+                ['git','cat-file','-e',revision], stderr=subprocess.DEVNULL):
             self.skipTest('Requer histórico da integração After Hours')
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in installer.D['manifest']():
-                if name in installer.NEW:
+                if revision==BASE and name in installer.NEW:
                     continue
                 path = root/name
                 path.parent.mkdir(parents=True,exist_ok=True)
-                installer.D['write'](path,subprocess.check_output(['git','show',BASE+':'+name]))
+                installer.D['write'](path,subprocess.check_output(['git','show',revision+':'+name]))
 
             def apply(action):
                 installer.apply(root,action,os.getuid())
@@ -39,6 +45,6 @@ class Upgrade(unittest.TestCase):
             tamper('afterhours.py',['check','install'])
             for action in ('check','install','verify'):
                 apply(action)
-            tamper('approval.py',['verify','rollback'])
+            tamper('screen.py',['verify','rollback'])
             apply('rollback')
             apply('check')

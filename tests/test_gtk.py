@@ -359,6 +359,23 @@ class AfterHoursTest(unittest.TestCase):
     wait = ScreenTest.wait
     setUp = ScreenTest.setUp
 
+    def test_invite_without_interrupting(self):
+        w=self.w
+        with patch("adega_ui.screen.read_screen",return_value=({"phase":"lobby"},b"")) as read:
+            w.poll_room()
+            self.wait(lambda:w.invite.get_visible())
+            self.assertIsNone(w.modal)
+            w.opening=True
+            try:
+                w.poll_room()
+                self.assertFalse(w.invite.get_visible())
+                self.assertEqual(read.call_count,1)
+            finally:
+                w.opening=None
+            w.show_page("Gaming")
+            w.poll_room()
+            self.assertEqual(read.call_count,1)
+
     def test_game(self):
         import json
         from adega_ui import afterhours as ah

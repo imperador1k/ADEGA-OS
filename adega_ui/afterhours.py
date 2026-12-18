@@ -240,16 +240,17 @@ class Television(Gtk.Window):
         if phase in ('idle','offline'):
             line('After Hours','headline')
             line('A sala está à tua espera.' if payload else 'À espera do serviço de jogos…','question')
-            self.note.set_text('Anfitrião · Inicia sessão no Remote Web e abre uma sala.' if payload else 'Confirma a rede local e o serviço Remote Web.')
+            self.note.set_text('Anfitrião · Abre uma sala no ADEGA Remote.' if payload else 'Confirma a rede local e o serviço Remote Web.')
         elif phase=='lobby':
-            line('After Hours','headline')
+            line(data.get('group','After Hours') if data.get('group','Amigos')!='Amigos' else 'After Hours','question')
+            self.note.set_text('Lê o QR da sala ou usa o PIN no ADEGA Remote. Escolhe uma alcunha e uma mascote.')
             row=Gtk.Box(spacing=px(54))
             page.add(row)
             if png:
                 loader=GdkPixbuf.PixbufLoader.new_with_type('png')
                 loader.write(png)
                 loader.close()
-                size=px(260)
+                size=px(310)
                 row.add(Gtk.Image.new_from_pixbuf(loader.get_pixbuf().scale_simple(size,size,GdkPixbuf.InterpType.NEAREST)))
             side=column()
             side.set_spacing(px(10))
@@ -265,6 +266,10 @@ class Television(Gtk.Window):
                     w.set_ellipsize(3)
                     w.set_max_width_chars(19)
                     grid.attach(w,i%5,i//5,1,1)
+        elif phase=='paused':
+            line('Pausa','headline')
+            line('A ronda continua quando o anfitrião retomar.','deck')
+            self.note.set_text('Mantém a sala aberta no telemóvel.')
         else:
             line(data['title'].upper()+f"    /    {data['round']:02d} DE {data['rounds']:02d}",'eyebrow')
             if phase in ('result','podium'):
@@ -335,9 +340,14 @@ class Television(Gtk.Window):
                 buttons.add(b)
             if phase=='judge':
                 action('Conseguiram','accept')
-            if phase!='podium':
+            if phase=='podium':
+                action('Revanche','replay')
+            elif phase=='paused':
+                action('Retomar','resume')
+            else:
                 action('Começar' if phase=='lobby' else 'Avançar','next')
-            if phase not in ('lobby','result','podium'):
+            if phase not in ('lobby','result','podium','paused'):
+                action('Pausa','pause')
                 action('Saltar','skip')
             action('Terminar','close')
         if not self.mute and phase not in ('idle','offline'):

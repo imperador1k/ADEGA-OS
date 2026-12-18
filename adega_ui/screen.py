@@ -6,7 +6,7 @@ import time
 from gi.repository import Gdk, GLib, Gtk
 
 from .ambient import Ambient
-from .afterhours import CARD, open_tv
+from .afterhours import CARD, open_tv, read_screen
 from .settings import show_settings
 from .status_bar import StatusBar
 from . import smart_controls as smart
@@ -132,6 +132,14 @@ class Screen:
         self.status.set_halign(Gtk.Align.CENTER)
         self.footer.pack_start(self.status, True, True, 0)
         # Maintenance lives in Settings > Energy; the gear is the bottom navigation target.
+        self.invite=style(Gtk.Button(label='After Hours   ·   Abrir sala   [F8]'),'key')
+        self.invite.set_no_show_all(True)
+        self.invite.get_child().show()
+        self.invite.connect('clicked',lambda _:open_tv(self))
+        self.footer.pack_end(self.invite,False,False,0)
+        self.probing=False
+        timer=GLib.timeout_add_seconds(6,self.poll_room)
+        self.connect('destroy',lambda *_:GLib.source_remove(timer))
         self.layout.add(self.footer)
         self.busy = Gtk.Revealer(transition_type=Gtk.RevealerTransitionType.CROSSFADE,
                                  transition_duration=130, halign=Gtk.Align.CENTER,
@@ -196,6 +204,19 @@ class Screen:
         elif delay:
             self.ambient = Ambient(self,delay*60)
 
+    def poll_room(self):
+        def available():
+            return self.page=='Home' and not (self.closed or self.opening or self.active_app or self.modal)
+        if not available():
+            self.invite.hide()
+        elif not self.probing:
+            self.probing=True
+            def finish(result=None):
+                self.probing=False
+                self.invite.set_visible(bool(available() and result and result[0]['phase']=='lobby'))
+            self.run_job(read_screen,finish,finish)
+        return True
+
     def tick(self):
         self.indicators.refresh()
         now = datetime.now()
@@ -212,6 +233,7 @@ class Screen:
             return
         self.wake()
         position = self.remembered[page]
+        self.invite.hide()
         self.page = page
         self.tiles = self.cards[page]
         self.columns = 3 if len(self.tiles) in (3, 6) else 4
@@ -285,6 +307,9 @@ class Screen:
             return True
         key = event.keyval
         if self.active_app or self.opening or self.modal or self.maintenance_requested:
+            return True
+        if key==Gdk.KEY_F8 and self.invite.get_visible():
+            open_tv(self)
             return True
         if key in (Gdk.KEY_Escape, Gdk.KEY_F11):
             return True
