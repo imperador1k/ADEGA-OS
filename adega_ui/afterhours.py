@@ -26,7 +26,7 @@ def qr(pin):
     return system.command(system.QR,'-t','PNG','-s','10','-m','4','-o','-',URL+'after/#'+pin,binary=True)
 
 
-def read_screen(command=None):
+def read_screen(command=None,*,display=True):
     ip=system.current_ip()
     if not system.endpoint(ip):
         return None
@@ -36,6 +36,8 @@ def read_screen(command=None):
             path='POST /api/party/tv' if command else 'GET /api/party/screen'
             headers=(f'{path} HTTP/1.1\r\nHost: {HOST}:{PORT}\r\nOrigin: https://{HOST}:{PORT}\r\n'
                      f'Content-Type: application/json\r\nContent-Length: {len(body)}\r\nConnection: close\r\n\r\n')
+            if display and not command:
+                headers=headers.replace('Connection: close','X-Adega-Display: tv\r\nConnection: close')
             tls.sendall(headers.encode()+body)
             with http.client.HTTPResponse(tls) as response:
                 response.begin()
@@ -214,7 +216,7 @@ class Television(Gtk.Window):
         data,png=payload or ({'phase':'offline'},b'')
         phase=data['phase']
         players=data.get('players',[])
-        key=(phase,data.get('room'),data.get('step'),len(players),data.get('proposal'))
+        key=(phase,data.get('room'),data.get('step'),tuple(p.get('online') for p in players) if phase=='lobby' else (),data.get('proposal'))
         if self.last==key:
             return
         if self.picker is not None:
@@ -244,6 +246,8 @@ class Television(Gtk.Window):
         elif phase=='lobby':
             line(data.get('group','After Hours') if data.get('group','Amigos')!='Amigos' else 'After Hours','question')
             self.note.set_text('Lê o QR da sala ou usa o PIN no ADEGA Remote. Escolhe uma alcunha e uma mascote.')
+            if data.get('guide'):
+                line(data['guide']['rule'],'deck')
             row=Gtk.Box(spacing=px(54))
             page.add(row)
             if png:
@@ -262,7 +266,7 @@ class Television(Gtk.Window):
                 grid=Gtk.Grid(column_homogeneous=True,column_spacing=px(12),row_spacing=px(5))
                 page.add(grid)
                 for i,p in enumerate(players):
-                    w=label(p['avatar']+'  '+p['name'],'player')
+                    w=label(('○ ' if p.get('online') is False else '')+p['avatar']+'  '+p['name'],'player')
                     w.set_ellipsize(3)
                     w.set_max_width_chars(19)
                     grid.attach(w,i%5,i//5,1,1)

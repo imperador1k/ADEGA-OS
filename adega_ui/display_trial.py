@@ -57,10 +57,20 @@ def set_mode(output, mode, rate):
 def trial(output, mode, rate):
     if os.geteuid() == 0:
         raise PermissionError('Executar na sessão gráfica, sem sudo.')
-    before = select_mode(query(),output,mode,rate)
+    screens=query()
+    active=[name for name,info in screens.items() if info['active']]
+    if len(active)!=1 or output not in screens or not screens[active[0]]['current']:
+        raise ValueError('É necessário um ecrã ativo.')
+    previous=active[0]
+    if (mode,rate) not in screens[output]['modes']:
+        raise ValueError('Modo inválido.')
+    before=screens[previous]['current']
     keep = False
     try:
-        set_mode(output,mode,rate)
+        if previous==output:
+            set_mode(output,mode,rate)
+        else:
+            run('--output',output,'--mode',mode,'--rate',rate,'--primary','--output',previous,'--off')
         actual = query().get(output,{}).get('current')
         if actual != (mode,rate):
             raise ValueError('O ecrã não confirmou o modo solicitado.')
@@ -69,7 +79,10 @@ def trial(output, mode, rate):
             keep = sys.stdin.readline(32).strip() == 'KEEP'
     finally:
         if not keep:
-            set_mode(output,*before)
+            if previous==output:
+                set_mode(output,*before)
+            elif previous in query():
+                run('--output',previous,'--mode',before[0],'--rate',before[1],'--primary','--output',output,'--off')
     return 0 if keep else 2
 
 def start_trial(output, mode, rate):

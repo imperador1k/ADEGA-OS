@@ -1,0 +1,15 @@
+// Only the active physical X11 seat. No inhibit override, system profile edits or sudo.
+polkit.addRule(function(action, subject) {
+    if (subject.user !== "adega-kiosk" || !subject.local || !subject.active ||
+        subject.seat !== "seat0" || !subject.session) return;
+    if ([
+        "org.freedesktop.login1.power-off",
+        "org.freedesktop.login1.power-off-multiple-sessions",
+        "org.freedesktop.login1.reboot",
+        "org.freedesktop.login1.reboot-multiple-sessions",
+        "org.freedesktop.NetworkManager.wifi.scan",
+        "org.freedesktop.NetworkManager.enable-disable-wifi",
+        "org.freedesktop.NetworkManager.network-control",
+        "org.freedesktop.NetworkManager.settings.modify.own"
+    ].indexOf(action.id) !== -1) return polkit.Result.YES;
+});

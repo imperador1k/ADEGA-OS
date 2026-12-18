@@ -6,7 +6,7 @@ from . import system, smart_controls as smart, display_trial
 from .approval import request_host
 from .widgets import column, label, style
 from .picker import Choice, style_popup
-from . import telemetry
+from . import telemetry, local
 
 SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização')
 
@@ -233,19 +233,23 @@ class Settings(Gtk.Dialog):
         self.content.add(button)
         return button
 
-    def action(self, request):
+    def action(self, request, password="", save=False):
         if self.awaiting:
             return
         self.awaiting = True
         self.content.set_sensitive(False)
-        self.feedback.set_text('Autorização local: Ctrl+Alt+F3, conta pessoal, adega-autorizar. Expira em 2 min.')
-        # The owner may authenticate on a separate local virtual terminal, or via SSH.
+        maintenance=request=='maintenance'
+        self.feedback.set_text('Manutenção · confirma com adega-autorizar em 2 min.' if maintenance else 'A aplicar…')
         def work():
-            if not request_host(request, self.cancel) or self.cancel.is_set():
+            if self.cancel.is_set():
                 return False
-            if request.startswith(('sink ', 'volume ')):
-                system.change_sound(request)
-            return True
+            if maintenance:
+                return request_host(request,self.cancel)
+            try:
+                return local.execute(request,password,save)
+            except Exception:
+                # Never propagate D-Bus messages containing connection properties.
+                return False
         def finish(done):
             if not self.cancel.is_set():
                 self.awaiting = False
@@ -256,7 +260,10 @@ class Settings(Gtk.Dialog):
                     self.tv.maintenance_requested = True
                     Gtk.main_quit()
                     return
-                self.feedback.set_text('Pedido concluído.' if done else 'Pedido não autorizado, expirado ou sem resposta.')
+                self.feedback.set_text('Pedido concluído.' if done else
+                    'Confirma a rede e a palavra-passe.' if request.startswith('wifi ') else
+                    'Só podes esquecer redes guardadas nesta sessão ADEGA.' if request.startswith('forget ') else
+                    'Operação indisponível. Confirma a sessão local e as permissões.')
                 self.refresh()
         self.tv.run_job(work, finish, lambda: finish(False))
 
@@ -320,17 +327,47 @@ class Settings(Gtk.Dialog):
         body=box.get_content_area()
         body.set_border_width(self.px(26))
         body.set_spacing(self.px(14))
-        body.add(label('Desligar o Wi-Fi?' if request=='radio-off' else 'Mudar a ligação?', 'shelf'))
-        note=label('O comando, o SSH e as partidas podem perder a ligação. Para recuperar sem rede, usa a consola local com Ctrl+Alt+F3.','hint')
+        verb=request.split()[0]
+        title,ok={'poweroff':('Desligar o Acer?','Desligar'),'reboot':('Reiniciar o Acer?','Reiniciar'),
+            'radio-off':('Desligar o Wi-Fi?','Desligar'),'forget':('Esquecer esta rede?','Esquecer'),
+            'wifi':('Ligar à rede Wi-Fi','Ligar')}.get(verb,('Mudar a ligação?','Continuar'))
+        body.add(label(title,'shelf'))
+        if verb in ('poweroff','reboot'):
+            detail='A sessão termina e as partidas em curso serão interrompidas.'
+        else:
+            detail='O comando e as partidas podem perder a ligação. Podes reativar o Wi-Fi aqui.'
+        note=label(detail,'hint')
         note.set_line_wrap(True)
         note.set_max_width_chars(44)
         body.add(note)
+        entry=save=None
+        if verb=='wifi':
+            point=self.points.get(request.split()[1])
+            if not point:
+                box.destroy()
+                self.picker=None
+                return
+            body.add(label(point[3]+' · '+point[4],'hint'))
+            if point[4]!='Aberta':
+                entry=Gtk.Entry(visibility=False,input_purpose=Gtk.InputPurpose.PASSWORD)
+                entry.set_placeholder_text('Palavra-passe da rede')
+                entry.set_max_length(64)
+                entry.get_accessible().set_name('Palavra-passe da rede')
+                body.add(entry)
+            save=Gtk.CheckButton(label='Guardar no NetworkManager para a próxima vez')
+            body.add(save)
+        if verb=='forget':
+            body.add(label(self.forget.value.get_text(),'hint'))
         cancel=box.add_button('Cancelar',Gtk.ResponseType.CANCEL)
-        box.add_button('Continuar',Gtk.ResponseType.OK)
+        box.add_button(ok,Gtk.ResponseType.OK)
         def respond(_,result):
+            secret=entry.get_text() if entry else ''
+            persist=save.get_active() if save else False
+            if entry: entry.set_text('')
             box.destroy()
             if result==Gtk.ResponseType.OK and not self.cancel.is_set():
-                self.action(request)
+                if verb=='wifi': self.action(request,secret,persist)
+                else: self.action(request)
         box.connect('destroy',lambda *_:setattr(self,'picker',None))
         box.connect('response',respond)
         box.show_all()
@@ -372,11 +409,14 @@ class Settings(Gtk.Dialog):
             self.content.add(label('REDES GUARDADAS','eyebrow'))
             known=Choice(self,'Voltar a ligar',[],None,lambda uid:self.confirm_network('profile '+uid))
             self.content.add(known)
+            self.forget=Choice(self,'Esquecer rede',[],None,lambda uid:self.confirm_network('forget '+uid))
+            self.content.add(label('ESQUECER REDE','eyebrow'))
+            self.content.add(self.forget)
             self.content.add(label('REDES DISPONÍVEIS','eyebrow'))
             listing = column()
             listing.set_spacing(self.px(7))
             self.content.add(listing)
-            tip=label('O anfitrião autoriza na consola local ou por SSH. As novas ligações são temporárias.','hint')
+            tip=label('Só as redes guardadas pela ADEGA podem ser esquecidas.','hint')
             tip.set_line_wrap(True)
             tip.set_max_width_chars(52)
             self.content.add(tip)
@@ -395,6 +435,8 @@ class Settings(Gtk.Dialog):
             widget.set_text(value)
             widget.set_tooltip_text(value)
         scan.set_sensitive(radio=='Ativo')
+        self.points={p[1]:p for p in points}
+        self.forget.set_options(meta['profiles'])
         known.set_options(meta['profiles'])
         known.set_sensitive(bool(meta['profiles']) and radio=='Ativo')
         if not meta['profiles']:
@@ -477,7 +519,11 @@ class Settings(Gtk.Dialog):
             self.content.add(label('SAÍDA DE ÁUDIO','eyebrow'))
             output = Choice(self,'Saída de áudio',changed=lambda ident:self.queue_sound('sink',int(ident)))
             self.content.add(output)
-            self.content.add(label('Controlo imediato na sessão ADEGA, sem SSH.', 'hint'))
+            def test():
+                from .afterhours import chime
+                self.tv.run_job(lambda:chime([392,494,587,784]),lambda _:None)
+            self.button('Testar som',test)
+            self.content.add(label('A saída escolhida passa a ser a predefinida do sistema.', 'hint'))
             self.sound_widgets = (value,scale,mute,output,())
         value,scale,mute,output,previous = self.sound_widgets
         self.sound_sync = True
@@ -508,6 +554,10 @@ class Settings(Gtk.Dialog):
             current = info['current']
             self.row(name + (' · principal' if info['primary'] else ''),
                      f'{current[0]} · {current[1]} Hz' if current else 'Ligado, inativo')
+        if len(active)==1:
+            for name,info in screens.items():
+                if name not in active and info['modes']:
+                    self.button('Experimentar '+name,lambda name=name:self.try_display(name,*screens[name]['modes'][0]))
         if len(active) != 1 or not screens[active[0]]['current']:
             self.content.add(label('A alteração de modo exige apenas um ecrã ativo. Configurações com vários ecrãs ficam para manutenção.', 'hint'))
             return
@@ -618,9 +668,9 @@ class Settings(Gtk.Dialog):
             self.content.add(charge)
             fields=self.facts(('Estado','Corrente elétrica','Autonomia estimada',
                                              'Capacidade de carga','Capacidade de origem','Saúde estimada'))
-            self.content.add(label('Requer autorização do anfitrião na consola local ou por SSH.', 'hint'))
-            self.button('Reiniciar o Acer', lambda: self.action('reboot'))
-            self.button('Desligar o Acer', lambda: self.action('poweroff'))
+            self.content.add(label('Só a saída para manutenção exige o anfitrião.', 'hint'))
+            self.button('Reiniciar o Acer', lambda: self.confirm_network('reboot'))
+            self.button('Desligar o Acer', lambda: self.confirm_network('poweroff'))
             self.button('Terminar sessão ADEGA', self.maintenance)
             self.power_widgets=title,charge,fields
         title,charge,fields=self.power_widgets

@@ -283,6 +283,18 @@ class SettingsTest(unittest.TestCase):
             self.wait(lambda:not dialog.loading)
             self.assertEqual(dialog.power_widgets[1].get_fraction(),.76)
             shot('energy')
+            with patch.object(dialog,'action') as power_action:
+                dialog.confirm_network('poweroff')
+                shot('poweroff')
+                dialog.picker.response(Gtk.ResponseType.CANCEL)
+                power_action.assert_not_called()
+                dialog.confirm_network('reboot')
+                dialog.picker.response(Gtk.ResponseType.OK)
+                power_action.assert_called_once_with('reboot')
+            with patch.object(t.smart,'audio',return_value=(42,False,[(1,'HDMI · TV',True),(2,'Saída analógica',False)])):
+                dialog.select(2)
+                self.wait(lambda:not dialog.loading)
+                shot('sound')
             self.assertLessEqual(dialog.get_size()[1],w.get_size()[1])
             dialog.destroy()
             low=(dict(power,state='Em descarga',pct=12,ac=False),None,False,'disabled','32',True)

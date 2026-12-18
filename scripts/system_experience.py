@@ -1,5 +1,5 @@
 #!/usr/bin/python -I
-"""System Experience incremental update. No service/policy or boot changes."""
+"""RC8 incremental update. No service/policy or boot changes."""
 import argparse
 import fcntl
 import os
@@ -21,13 +21,18 @@ def replace(path,data):
         os.replace(stage,path)
 
 def apply(root, action, owner=0):
-    base, new = BASE, NEW
-    backup=root/'.party-final-backup'
-    if (backup/'adega_ui/settings.py').exists() or (
-            not backup.exists() and not (root/'adega_ui/status_bar.py').exists()):
-        base=dict(BASE, **{'adega_ui/afterhours.py':PARTY['adega_ui/afterhours.py']})
+    rc7={'adega_ui/afterhours.py': '4d9b002a134ddd0eb9d128ac08543a53b53bee8eb255bef62aa41d2f9d37cc95', 'adega_ui/display_trial.py': '5be32d949a5418d29dd65d97bc2ed9bb6657f11da0488d64e91538390e356eda', 'adega_ui/screen.py': '3cb203c9f8726a241afbd4498242858e8684ca82c1215be38a6dc65128eaad11', 'adega_ui/settings.py': '77b28cf691a6b41e129aeea41bf09ae3eb4316cbe4f2b952e9c3e78728841801'}
+    backup=root/'.rc8-backup'
+    new=('adega_ui/local.py',)
+    source_root=backup if backup.exists() else root
+    current=D['digest']((source_root/'adega_ui/screen.py').read_bytes())
+    if current==BASE['adega_ui/screen.py']:
+        base={**rc7,**BASE,'adega_ui/afterhours.py':PARTY['adega_ui/afterhours.py']}
+        new+=NEW
+    elif current==PARTY['adega_ui/screen.py']:
+        base={**rc7,**PARTY}
     else:
-        base,new=PARTY,()
+        base=rc7
     files=D['manifest']()
     target = {key:files[key] for key in (*base,*new)}
     protected(root,True,owner)
@@ -36,7 +41,7 @@ def apply(root, action, owner=0):
         verify(root,{k:v for k,v in files.items() if k not in target},owner)
     if action in ('check','install'):
         verify(root,base,owner)
-        require(not os.path.lexists(backup),'Já existe uma cópia System Experience.')
+        require(not os.path.lexists(backup),'Já existe uma cópia RC8.')
         for key in new:
             require(not os.path.lexists(root/key),'Ficheiro novo já existe.')
         source = D['payload'](target)
@@ -70,7 +75,7 @@ def apply(root, action, owner=0):
         for key in new:
             (root/key).unlink(missing_ok=True)
         verify(root,base,owner)
-        backup.rename(root/('.party-restored-'+str(time.time_ns())))
+        backup.rename(root/('.rc8-restored-'+str(time.time_ns())))
 
 if __name__=='__main__':
     parser=argparse.ArgumentParser()
@@ -88,4 +93,4 @@ if __name__=='__main__':
         apply(root,args.action)
     finally:
         os.close(fd)
-    print('ADEGA System Experience · OK')
+    print('ADEGA RC8 · OK')

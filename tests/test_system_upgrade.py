@@ -10,6 +10,9 @@ BASE = 'c285a7391f8aa51127f7378af44771224b9cd328'
 
 
 class Upgrade(unittest.TestCase):
+    def test_rc7(self):
+        self.roundtrip("805bb88533dc1de066f276e6e48fd91569b1d3b3")
+
     def test_system_base(self):
         self.roundtrip("02cd3fad5d30073515dfc05b25ac416c5b143732")
 
@@ -23,7 +26,7 @@ class Upgrade(unittest.TestCase):
         with tempfile.TemporaryDirectory() as tmp:
             root = Path(tmp)
             for name in installer.D['manifest']():
-                if revision==BASE and name in installer.NEW:
+                if name=='adega_ui/local.py' or revision==BASE and name in installer.NEW:
                     continue
                 path = root/name
                 path.parent.mkdir(parents=True,exist_ok=True)

@@ -137,6 +137,14 @@ class Screen:
         self.invite.get_child().show()
         self.invite.connect('clicked',lambda _:open_tv(self))
         self.footer.pack_end(self.invite,False,False,0)
+        from .local import wake_monitor
+        display=self.get_display()
+        def monitor_added(*_):
+            if not self.closed:
+                self.indicators.changed()
+                self.run_job(wake_monitor,lambda _:None)
+        handler=display.connect('monitor-added',monitor_added)
+        self.connect('destroy',lambda *_:display.disconnect(handler))
         self.probing=False
         timer=GLib.timeout_add_seconds(6,self.poll_room)
         self.connect('destroy',lambda *_:GLib.source_remove(timer))
@@ -214,7 +222,7 @@ class Screen:
             def finish(result=None):
                 self.probing=False
                 self.invite.set_visible(bool(available() and result and result[0]['phase']=='lobby'))
-            self.run_job(read_screen,finish,finish)
+            self.run_job(lambda:read_screen(display=False),finish,finish)
         return True
 
     def tick(self):
