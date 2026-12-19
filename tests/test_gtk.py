@@ -332,6 +332,13 @@ class SettingsTest(unittest.TestCase):
                 self.assertIsNotNone(dialog.last)
                 self.assertTrue(dialog.content.get_children())
                 capture('settings'+str(n))
+            for code,title in [('current','Sistema atualizado'),('checking','A procurar atualizações'),('download','A transferir'),('staged','Pronto para instalar'),('install','A instalar e validar'),('recover','Recuperação automática'),('error','Assinatura inválida')]:
+                report=dict(summary=title+' · Beta · Ensaio\nADEGA OS 1.0-rc9 · Core 1.0-rc9\nAfter Hours · Web · Conteúdos 1.0-rc9\nMelhorias na sala de espera',candidate='test' if code=='staged' else '',size=3000000,free=4000000000)
+                with patch('adega_ui.system_update.request',return_value=report):
+                    dialog.select(7)
+                    self.wait(lambda: not dialog.loading)
+                    self.assertIn(title,dialog.update_label.get_text())
+                    capture('update-'+code)
             from adega_ui.picker import Choice
             from adega_ui import smart_controls
             dialog.tabs[6].clicked()

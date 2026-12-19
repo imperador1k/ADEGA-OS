@@ -6,9 +6,9 @@ from . import system, smart_controls as smart, display_trial
 from .approval import request_host
 from .widgets import column, label, style
 from .picker import Choice, style_popup
-from . import telemetry, local
+from . import telemetry, local, system_update
 
-SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização')
+SECTIONS = ('ADEGA Connect', 'Rede e Internet', 'Som', 'Imagem', 'Estado do sistema', 'Energia', 'Personalização','Atualizações')
 
 
 class Settings(Gtk.Dialog):
@@ -32,7 +32,7 @@ class Settings(Gtk.Dialog):
         left.add(label('Definições', 'pref-title'))
         self.tabs = []
         symbols = ('network-wireless-symbolic','network-workgroup-symbolic','audio-volume-high-symbolic',
-                   'video-display-symbolic','utilities-system-monitor-symbolic','system-shutdown-symbolic','preferences-desktop-wallpaper-symbolic')
+                   'video-display-symbolic','utilities-system-monitor-symbolic','system-shutdown-symbolic','preferences-desktop-wallpaper-symbolic','software-update-available-symbolic')
         for i, text in enumerate(SECTIONS):
             tab = style(Gtk.Button(), 'pref-nav')
             item = Gtk.Box(spacing=px(10))
@@ -141,6 +141,7 @@ class Settings(Gtk.Dialog):
         if self.awaiting or self.picker is not None:
             return
         self.page, self.last = page, None
+        self.update_label=None
         self.network_widgets = self.sound_widgets = self.power_widgets = None
         self.title.set_text(SECTIONS[page])
         self.tabs[page].grab_focus()
@@ -158,8 +159,8 @@ class Settings(Gtk.Dialog):
             widget.destroy()
 
     def tick(self):
-        if self.picker is None and not self.awaiting and not self.loading and self.page in (0,1,2,3,4,5):
-            if time.monotonic()-self.last_read < (10,8,2,5,3,14)[self.page]:
+        if self.picker is None and not self.awaiting and not self.loading and self.page in (0,1,2,3,4,5,7):
+            if time.monotonic()-self.last_read < (10,8,2,5,3,14,10,5)[self.page]:
                 return True
             if self.page != 2 or not (self.sound_pending or self.sound_busy):
                 self.refresh(scan=self.page == 1 and time.monotonic()-self.last_scan >= 20)
@@ -174,7 +175,7 @@ class Settings(Gtk.Dialog):
             self.last_scan = time.monotonic()
         epoch = self.sound_epoch
         probe = (telemetry.diagnostics, lambda: telemetry.network(scan), smart.audio,
-                 lambda: (display_trial.query(),), system.metrics, lambda: (telemetry.battery(),), lambda: ())[self.page]
+                 lambda: (display_trial.query(),), system.metrics, lambda: (telemetry.battery(),), lambda: (), lambda:(system_update.request(),))[self.page]
 
         def finish(data):
             if self.cancel.is_set() or revision != self.revision:
@@ -191,10 +192,10 @@ class Settings(Gtk.Dialog):
                 self.last = None
             elif data != self.last:
                 self.last = data
-                if not ((self.page == 1 and self.network_widgets) or (self.page == 2 and self.sound_widgets) or (self.page == 5 and self.power_widgets)):
+                if not ((self.page == 7 and self.update_label) or (self.page == 1 and self.network_widgets) or (self.page == 2 and self.sound_widgets) or (self.page == 5 and self.power_widgets)):
                     self.clear()
                 (self.connect_page, self.network_page, self.sound_page, self.picture_page,
-                 self.system_page, self.power_page, self.appearance_page)[self.page](*data)
+                 self.system_page, self.power_page, self.appearance_page, lambda data:system_update.page(self,data))[self.page](*data)
             self.content.show_all()
         self.tv.run_job(probe, finish, lambda: finish(None))
 

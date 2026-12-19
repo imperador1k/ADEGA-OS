@@ -3,6 +3,7 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+import runpy,tarfile,io
 
 from scripts import system_experience as installer
 
@@ -24,7 +25,15 @@ class Upgrade(unittest.TestCase):
                 ['git','cat-file','-e',revision], stderr=subprocess.DEVNULL):
             self.skipTest('Requer histórico da integração After Hours')
         with tempfile.TemporaryDirectory() as tmp:
-            root = Path(tmp)
+            # Exercise the historical installer with its own immutable RC8 payload.
+            tree=Path(tmp)/'source'
+            archive=subprocess.check_output(['git','archive','5025de309f064bd26237dfbac3d4752b079d7f55','scripts','adega_ui','launcher.py','kiosk_remote.py'])
+            with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+                tar.extractall(tree,filter='data')
+            import types
+            installer=types.SimpleNamespace(**runpy.run_path(str(tree/'scripts/system_experience.py')))
+            root=Path(tmp)/'installed'
+            root.mkdir()
             for name in installer.D['manifest']():
                 if name=='adega_ui/local.py' or revision==BASE and name in installer.NEW:
                     continue

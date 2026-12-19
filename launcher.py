@@ -131,7 +131,7 @@ class AdegaLauncher(Gtk.Window, Screen):
         self.busy.set_reveal_child(bool(text))
 
     def launch(self, button, name, argv):
-        if self.active_app or self.opening or self.modal or self.maintenance_requested or self.closed:
+        if Path('/opt/adega-update/runtime/maintenance').exists() or self.active_app or self.opening or self.modal or self.maintenance_requested or self.closed:
             return None
         self.wake()
         key = next((k for k, item in APPS.items() if (item[0], item[-1]) == (name, argv)), None)
@@ -281,6 +281,8 @@ def main():
         print('A ADEGA requer uma sessão sem privilégios de administrador.', file=sys.stderr)
         return 1
     window = AdegaLauncher()
+    from adega_ui import system_update
+    system_update.watch(window)
     window.show_all()
     window.focus_card()
     bridge = None
