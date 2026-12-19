@@ -21,7 +21,7 @@ jobs:
           persist-credentials: false
       - run: |
           sudo apt-get update -qq
-          sudo apt-get install -y xvfb xauth xfwm4 python3-gi gir1.2-gtk-3.0 wmctrl xdotool dbus-x11 qrencode
+          sudo apt-get install -y xvfb xauth x11-xserver-utils xfwm4 python3-gi gir1.2-gtk-3.0 wmctrl xdotool dbus-x11 qrencode
           python3 -I -B scripts/deploy.py source
           node scripts/test-policy.cjs
           for size in 1280x720 1366x768 1920x1080; do SIZE="$size" PYTHON=/usr/bin/python3 sh scripts/test-x11.sh; done
