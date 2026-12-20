@@ -74,6 +74,13 @@ def page(dialog,data):
             return result
         _,dialog.transfer=pair(('Procurar atualizações','check'),('Transferir','fetch'))
         dialog.apply_now,dialog.later=pair(('Atualizar agora','install'),('Atualizar mais tarde','defer'))
+        dialog.details=Gtk.Button(label='Novidades e histórico')
+        def toggle(button):
+            dialog.show_history=not getattr(dialog,'show_history',False)
+            button.set_label('Voltar ao resumo' if dialog.show_history else 'Novidades e histórico')
+            dialog.refresh()
+        dialog.details.connect('clicked',toggle)
+        dialog.content.add(dialog.details)
         dialog.content.add(label('Canal e recuperação no Perfil do proprietário.','hint'))
     dialog.update_candidate=data.get('candidate','')
     dialog.apply_now.set_sensitive(bool(dialog.update_candidate))
@@ -81,5 +88,10 @@ def page(dialog,data):
     dialog.transfer.set_sensitive(data.get('status')=='OFFER')
     def date(k):return time.strftime('%d/%m %H:%M',time.localtime(data[k])) if data.get(k) else '—'
     info=f"\nÚltima consulta · {date('last')}    Próxima · {date('next')}\nPacote · {data.get('size',0)/1048576:.1f} MiB   Livre · {data.get('free',0)/1073741824:.1f} GiB"
-    dialog.update_label.set_text(data['summary']+info)
+    lines=data['summary'].splitlines()
+    if getattr(dialog,'show_history',False):
+        detail='\n'.join(lines[2:]) or 'Ainda não há novidades ou operações registadas.'
+        dialog.update_label.set_text(detail[:280])
+    else:
+        dialog.update_label.set_text('\n'.join(lines[:2])+info)
     dialog.feedback.set_text('')

@@ -35,7 +35,7 @@
   "adega_ui/smart_controls.py": "29857dec88996c22cf479583509e723c6de1bff4b538b4bab4035a5412ea845f",
   "adega_ui/status_bar.py": "2f58774cc304a96a45a6677516b1ba859854b18f8cee21d6239fa00e204b866b",
   "adega_ui/system.py": "4b0e8fc66610345309c3fb65788f9c0c3bbfdb948a1c488715fea37755a94f84",
-  "adega_ui/system_update.py": "3da6a8fafed0322930a316cd39cc27b75edb65596a2f943fa1843dcca85d223c",
+  "adega_ui/system_update.py": "c92510b5181eaefef9d3de5a017508c315cd1da981fbbdf58806e64d0149ec9b",
   "adega_ui/telemetry.py": "4c7fc208614e1984eeca3b77f2249bacbb159a2a340da97854fa8c5bebf99605",
   "adega_ui/theme.css": "9435895fe6b2fe148e5cceed9dd70bc84e150ef563f1960b3edd93c5cdb99e46",
   "adega_ui/theme.py": "f8b3eeff3016957495eef4cdef4b63a6c298da980f994c4d163608fe9e1aebda",
