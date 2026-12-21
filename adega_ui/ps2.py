@@ -63,6 +63,7 @@ class Game:
     meta: dict
     cover: Path | None
     added: float
+    cover_stamp: int = 0
 
     @property
     def key(self):
@@ -173,7 +174,17 @@ class Library:
                 ),
                 None,
             )
-            found.append(Game(p, stamp, title, meta, cover, p.stat().st_ctime))
+            found.append(
+                Game(
+                    p,
+                    stamp,
+                    title,
+                    meta,
+                    cover,
+                    p.stat().st_ctime,
+                    cover.stat().st_mtime_ns if cover else 0,
+                )
+            )
         self.checked = {x for x in self.checked if x[0] in current}
         self.observed = current
         return sorted(found, key=lambda g: g.title.casefold()), settling

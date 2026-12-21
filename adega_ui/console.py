@@ -35,7 +35,7 @@ class Console:
     def __init__(self, w):
         self.w = w
         self.lib = Library()
-        self.card = w.cards["Gaming"][1]
+        self.card = next(b for b in w.cards["Gaming"] if b.app_key == "ps2")
         self.card.detail.set_ellipsize(Pango.EllipsizeMode.END)
         self.card.detail.set_max_width_chars(20)
         self.page = self.session = self.timer = None
@@ -46,6 +46,7 @@ class Console:
         self.section = 0
         self.generation = 0
         self.ready = False
+        self.indexed = False
         self.error = ""
         self.monitors = {}
         self.count = 0
@@ -101,6 +102,7 @@ class Console:
             return games, waiting, error, self.lib.history(), self.lib.installed()
 
         def finish(result=None):
+            previous = (self.games, self.history, self.ready, self.error)
             self.running = False
             if result:
                 self.games, waiting, self.error, history, self.ready = result
@@ -115,7 +117,12 @@ class Console:
             if self.again:
                 self.again = False
                 self.schedule()
-            self.render()
+            if (
+                previous != (self.games, self.history, self.ready, self.error)
+                or not self.indexed
+            ):
+                self.indexed = True
+                self.render()
 
         self.w.run_job(read, finish, finish)
         return True
@@ -316,6 +323,7 @@ class Console:
         if last and self.stats(last)[1]:
             caption += "\n" + last.title
         self.card.detail.set_text(caption)
+        self.card.get_accessible().set_description(caption)
         if not self.page or self.session or self.w.opening:
             return
         old = self.w.get_focus()
@@ -376,7 +384,6 @@ class Console:
         self.poster.target = g
         if not g:
             self.scene.clear()
-        if not g:
             self.title.set_text("Sem resultados" if n else "A tua biblioteca")
             self.kicker.set_text("PLAYSTATION  2")
             self.details.set_text(

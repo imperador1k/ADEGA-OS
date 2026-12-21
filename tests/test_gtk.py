@@ -480,6 +480,23 @@ class ConsoleTest(unittest.TestCase):
         self.wait(lambda:not c.session and c.stats(c.game)[1])
         self.assertEqual(w.get_focus(),c.play)
         self.assertEqual(c.game.title,'Aurora')
+        c.lib.prepare=lambda g:[sys.executable,'-c',"""
+import gi
+gi.require_version('Gtk','3.0')
+from gi.repository import Gtk, GLib
+w=Gtk.Window(title='PCSX2 fixture')
+w.set_wmclass('pcsx2','PCSX2')
+w.connect('destroy',Gtk.main_quit)
+w.show_all()
+GLib.timeout_add_seconds(12,Gtk.main_quit)
+Gtk.main()
+"""]
+        c.play.clicked()
+        self.wait(lambda:c.session and 'PCSX2 fixture' in subprocess.check_output(['wmctrl','-lx'],text=True))
+        w.return_to_adega()
+        c.prompt.response(2)
+        self.wait(lambda:not c.session and w.is_active())
+        self.assertEqual(w.get_focus(),c.play)
         c.lib.prepare=lambda g:['/bin/false']
         c.play.clicked()
         self.wait(lambda:'inesperadamente' in c.note.get_text())
