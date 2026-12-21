@@ -400,7 +400,7 @@ class AfterHoursTest(unittest.TestCase):
         from adega_ui import afterhours as ah
         w=self.w
         w.show_page('Gaming')
-        self.assertEqual(len(w.tiles),4)
+        self.assertEqual([t.app_key for t in w.tiles], ["afterhours","ps2","steam","lutris","retroarch"])
         self.assertEqual(w.tiles[0].app_key,'afterhours')
         path=os.environ.get('AFTER_FIXTURE')
         scenes=json.loads(Path(path).read_text()) if path else [
@@ -428,3 +428,60 @@ class AfterHoursTest(unittest.TestCase):
                         str(Path(path).parent/'preview'/(scene['phase']+'.png')),'png',[],[])
             view.destroy()
             self.assertIsNone(w.modal)
+
+@unittest.skipUnless(ISOLATED,'X11')
+class ConsoleTest(unittest.TestCase):
+    wait=ScreenTest.wait
+    setUp=ScreenTest.setUp
+
+    def test_console(self):
+        w=self.w
+        c=w.console
+        self.wait(lambda:not c.running)
+        from adega_ui.ps2 import Library
+        root=self.directory
+        c.lib=Library(root,root/'config',root/'state')
+        c.lib.games.mkdir()
+        c.lib.installed=lambda:True
+        c.refresh()
+        self.wait(lambda:not c.running)
+        for name in ['Alvorada','Horizonte','Cobalto','Luar','Circuito','Veludo','Aurora']:
+            (c.lib.games/(name+'.iso')).write_bytes(bytes(32768)+b'\x01CD001'+bytes(74)+bytes([24])+bytes(32000))
+        (c.lib.games/'Alvorada.json').write_text('{"genre":"Aventura","players":2,"description":"Uma viagem pelas montanhas ao nascer do sol."}')
+        self.wait(lambda:len(c.games)==7,8)
+        w.show_page('Gaming')
+        def capture(name):
+            if os.environ.get('ADEGA_PREVIEW'):
+                end=time.monotonic()+.55
+                self.wait(lambda:time.monotonic()>end)
+                root=Gdk.get_default_root_window()
+                Gdk.pixbuf_get_from_window(root,0,0,root.get_width(),root.get_height()).savev(
+                    str(Path(os.environ['ADEGA_PREVIEW'])/(name+'.png')),'png',[],[])
+        capture('ps2-menu')
+        c.card.clicked()
+        capture('ps2')
+        self.assertEqual(c.game.title,'Alvorada')
+        c.input('options')
+        self.assertTrue(c.tools.get_visible())
+        c.input('back')
+        c.input('right')
+        self.assertEqual(c.game.title,'Aurora')
+        c.input('star')
+        self.wait(lambda:c.stats(c.game)[0])
+        c.lib.prepare=lambda g:['/bin/sleep','1.25']
+        c.play.clicked()
+        c.launch(c.game)
+        self.wait(lambda:c.session)
+        c.input('right')
+        self.assertEqual(c.game.title,'Aurora')
+        c.input('exit')
+        self.assertIsNotNone(c.prompt)
+        c.input('back')
+        self.wait(lambda:not c.session and c.stats(c.game)[1])
+        self.assertEqual(w.get_focus(),c.play)
+        self.assertEqual(c.game.title,'Aurora')
+        c.lib.prepare=lambda g:['/bin/false']
+        c.play.clicked()
+        self.wait(lambda:'inesperadamente' in c.note.get_text())
+        c.input('back')
+        self.assertEqual(w.get_focus(),c.card)

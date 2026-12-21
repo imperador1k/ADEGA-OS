@@ -6,6 +6,7 @@ import time
 from gi.repository import Gdk, GLib, Gtk
 
 from .ambient import Ambient
+from . import ps2
 from .afterhours import CARD, open_tv, read_screen
 from .settings import show_settings
 from .status_bar import StatusBar
@@ -106,15 +107,17 @@ class Screen:
         self.layout.add(self.grid)
         for page, data in PAGES.items():
             shelf = Gtk.Grid(column_homogeneous=True, row_homogeneous=True)
-            keys = (('afterhours',) if page=='Gaming' else ()) + data[-1]
-            cols = 4 if len(keys) == 8 else 3 if len(keys) in (3, 6) else 4
+            keys = (('afterhours','ps2') if page=='Gaming' else ()) + data[-1]
+            cols = 5 if len(keys)==5 else 4 if len(keys) == 8 else 3 if len(keys) in (3, 6) else 4
             self.shelves[page] = shelf
             self.cards[page] = []
             for index, key in enumerate(keys):
-                app = CARD if key=='afterhours' else APPS[key]
-                button = tile(key, app, len(keys) <= 4)
+                app = ps2.CARD if key=='ps2' else CARD if key=='afterhours' else APPS[key]
+                button = tile(key, app, len(keys) <= 5)
                 button.app_key = key
-                if key=='afterhours':
+                if key=='ps2':
+                    button.connect('clicked',lambda _:self.console.open())
+                elif key=='afterhours':
                     button.connect('clicked',lambda _:open_tv(self))
                 else:
                     button.connect('clicked', self.launch, app[0], app[-1])
@@ -197,7 +200,7 @@ class Screen:
             shelf.set_column_spacing(px(18))
             shelf.set_row_spacing(px(18))
             for card in self.cards[page]:
-                art, _, _, colour = APPS.get(card.app_key,CARD)[2:-1]
+                art, _, _, colour = APPS.get(card.app_key,ps2.CARD if card.app_key=="ps2" else CARD)[2:-1]
                 width = 94 if len(self.cards[page]) > 4 else 135
                 set_image(card.picture, art, px(width), colour)
 
@@ -244,7 +247,7 @@ class Screen:
         self.invite.hide()
         self.page = page
         self.tiles = self.cards[page]
-        self.columns = 3 if len(self.tiles) in (3, 6) else 4
+        self.columns = 5 if len(self.tiles)==5 else 3 if len(self.tiles) in (3, 6) else 4
         for key, button in self.tabs.items():
             style(button, 'active', key == page)
         _, _, _, lead, tail, subtitle, section, _ = PAGES[page]
@@ -303,6 +306,7 @@ class Screen:
         for cards in self.cards.values():
             for card in cards:
                 key = card.app_key
+                if key=="ps2": continue
                 available = found.get(key, True)
                 text = APPS.get(key,CARD)[1] if available else 'Indisponível'
                 card.detail.set_text(text)
@@ -314,6 +318,8 @@ class Screen:
         if self.wake():
             return True
         key = event.keyval
+        if getattr(self,"console",None) and self.console.page and not (self.opening or self.active_app):
+            return self.console.key(Gdk.keyval_name(key))
         if self.active_app or self.opening or self.modal or self.maintenance_requested:
             return True
         if key==Gdk.KEY_F8 and self.invite.get_visible():

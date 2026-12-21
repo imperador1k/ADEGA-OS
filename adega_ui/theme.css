@@ -187,3 +187,17 @@ button.tile.afterhours { background-image: linear-gradient(125deg,#412413,#905e3
 .preferences .fact { border-bottom: 1px solid #513929; padding: 4u 0 7u; }
 .preferences .fact-title { color: @sand; font-size: 15u; }
 .preferences .fact .pref-value { font-size: 18u; }
+
+button.tile.ps2 { background-image: linear-gradient(135deg,#302119,#70422b); }
+.library { background-image: radial-gradient(ellipse at 18% 44%,#58351f,#22160f 41%,#140e0b 82%); }
+.library .ps-title { font-family: "Adega Serif",Serif; font-size: 58u; }
+.library .case { background-image: linear-gradient(145deg,#704632,#251711 72%); border: 1u solid @brass; border-radius: 9u; box-shadow: 0 15u 32u rgba(0,0,0,.42); }
+.library button { background-color: rgba(96,65,41,.26); padding: 8u 12u; }
+.library button.chosen { color: @gold; background-color: #583722; }
+.library button.primary { color: @deep; background-color: @brass; padding: 10u 44u; font-weight: bold; }
+.library button:focus, .library button:hover { border-color: @gold; background-color: @gold; color: @deep; }
+.library button.disc { padding: 6u; }
+.library .desc { font-size: 16u; }
+.library entry { color: @paper; background: @walnut; border: 1u solid @brass; border-radius: 10u; }
+.library .fade-art { background-image: linear-gradient(90deg, transparent 46%, #20150f 53%, rgba(32,21,15,.05) 94%), linear-gradient(to bottom, #1c1410, transparent 32%, transparent 57%, #140e0b); }
+.library.opening { transition: opacity 180ms ease-out; }
