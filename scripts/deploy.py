@@ -1,12 +1,10 @@
 #!/usr/bin/python3 -I
 """Install only the reviewed GTK delta. No services, user data or policies."""
 import argparse
-import fcntl
 import hashlib
 import json
 import os
 from pathlib import Path
-import pwd
 import shutil
 import stat
 import subprocess
@@ -179,6 +177,7 @@ def prerequisites():
 
 
 def offline():
+    import pwd
     uid = pwd.getpwnam('adega-kiosk').pw_uid
     require(uid != 0, 'Conta kiosk inválida')
     for process in Path('/proc').glob('[0-9]*'):
@@ -196,6 +195,8 @@ def main():
     if action == 'source':
         print(f'{len(payload(files))} ficheiros validados.')
         return
+    require(sys.platform == "linux", "No Windows apenas é possível validar com source.")
+    import fcntl
     protected(TARGET.parent, True)
     protected(TARGET, True)
     fd = os.open(TARGET, os.O_DIRECTORY | os.O_NOFOLLOW)

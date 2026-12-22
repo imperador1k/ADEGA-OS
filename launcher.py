@@ -63,6 +63,8 @@ class AdegaLauncher(Gtk.Window, Screen):
         self.log_dir = Path.home() / '.local/state/adega'
         self.worker = ThreadPoolExecutor(max_workers=2, thread_name_prefix='adega')
         self.build()
+        from adega_ui.console import Console
+        self.console = Console(self)
         self.set_default_size(*self.dimensions)
         self.fullscreen()
         self.connect('destroy', self.shutdown)
@@ -209,11 +211,17 @@ class AdegaLauncher(Gtk.Window, Screen):
             return
         if not self.active_app:
             return
+        if self.console.session:
+            self.console.confirm()
+            return
         self.return_requested = True
         self.monitor_app()
 
     def monitor_app(self):
         if self.active_app is None or self.inspecting or self.closed:
+            return True
+        if self.console.session:
+            self.console.poll()
             return True
         self.position_return_bar()
         self.inspecting = True
